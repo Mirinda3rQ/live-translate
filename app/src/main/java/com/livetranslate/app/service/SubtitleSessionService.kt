@@ -86,6 +86,8 @@ class SubtitleSessionService : Service() {
     // Cap continuous speech at 2 s (default 3 s): with background audio the energy gate rarely
     // sees a pause, so the cap is what decides how late each subtitle appears.
     private val speechChunker = com.livetranslate.app.audio.SpeechChunker(maxChunkBytes = 64_000)
+    // Noise-floor aware gate for the Groq/Flash chunk path (background music must not hide pauses).
+    private val chunkAudibilityGate = com.livetranslate.app.audio.AdaptiveAudibilityGate()
     private var flashSpeechRecognizer: SpeechRecognizer? = null
     private var reconnectAttempts = 0
     private val recognitionHandler = Handler(Looper.getMainLooper())
@@ -476,6 +478,9 @@ class SubtitleSessionService : Service() {
         val pendingChunks = java.util.concurrent.atomic.AtomicInteger(0)
         synchronized(flashAudioBufferLock) { flashAudioBuffer = ByteArrayOutputStream() }
         speechChunker.reset()
+        chunkAudibilityGate.reset()
+        // Capture time of every queued chunk (FIFO, same order as [queue]) for end-to-end latency logs.
+        val enqueueTimes = java.util.concurrent.ConcurrentLinkedQueue<Long>()
         flashTranslationJob = scope.launch {
             var consecutiveTranslationFailures = 0
             // Groq free tier hit its quota: until this time, translate with Gemini Flash
@@ -484,6 +489,7 @@ class SubtitleSessionService : Service() {
             var usingGeminiFallback = false
             var hybridStatusShown = false
             for (pcm in queue) {
+                val enqueuedAt = enqueueTimes.poll() ?: android.os.SystemClock.elapsedRealtime()
                 val waitingBehind = pendingChunks.decrementAndGet()
                 if (waitingBehind >= MAX_PENDING_CHUNKS) {
                     diag("drop", "stale chunk ${pcm.size / 32} ms skipped; $waitingBehind newer chunks waiting")
@@ -631,6 +637,11 @@ class SubtitleSessionService : Service() {
                                     (if (usingGeminiFallback) "+gemini-fallback" else "") +
                                     " shown=$onTarget th=\"${subtitle.take(120)}\"",
                             )
+                            val chunkMs = pcm.size / 32
+                            val afterCutMs = android.os.SystemClock.elapsedRealtime() - enqueuedAt
+                            // Worst-case delay for the first word of this chunk: its own length plus
+                            // queue wait, transcription and translation.
+                            diag("e2e", "speech_to_shown_ms=${chunkMs + afterCutMs} chunk_ms=$chunkMs after_cut_ms=$afterCutMs")
                             if (!stopping && subtitle.isNotBlank() && onTarget) {
                                 appendTranscript(accumulatedOutput, subtitle)
                                 appendFull(fullOutput, subtitle)
@@ -658,8 +669,9 @@ class SubtitleSessionService : Service() {
         val onPcm: (ByteArray) -> Unit = { pcm ->
             // Cut at pauses in the speech rather than every fixed 3 s, so sentences are
             // not split mid-word before transcription.
-            speechChunker.offer(pcm, hasAudibleMediaAudio(pcm)).forEach {
+            speechChunker.offer(pcm, chunkAudibilityGate.isAudible(pcm)).forEach {
                 diag("audio", "chunk ${it.size / 32} ms")
+                enqueueTimes.add(android.os.SystemClock.elapsedRealtime())
                 pendingChunks.incrementAndGet()
                 if (!queue.trySend(it).isSuccess) pendingChunks.decrementAndGet()
             }
