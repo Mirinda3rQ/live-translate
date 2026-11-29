@@ -20,7 +20,7 @@ Branch: `feat/local-sensevoice-asr` (แตกจาก `fix/live-translate-setu
 | `LiveTranslateApp.kt` | ติดตาม settings แล้วสั่ง `LocalAsr.configure()` |
 | `data/UserSettings*.kt` | เพิ่ม `localAsrEnabled`, `localAsrLanguage` |
 | `ui/settings/SettingsScreen.kt` | แทรกส่วนใหม่ใต้การ์ด "โมเดล" (เฉพาะ provider = Groq) และเพิ่มข้อมูลใน diagnostics |
-| `settings.gradle.kts`, `app/build.gradle.kts` | เพิ่ม JitPack (จำกัดเฉพาะ `com.github.*`) และ `com.github.k2-fsa.sherpa-onnx:sherpa-onnx:v2.0.3` |
+| `settings.gradle.kts`, `app/build.gradle.kts` | เพิ่ม JitPack (จำกัดเฉพาะ `com.github.*`) และ `com.github.k2-fsa.sherpa-onnx:sherpa-onnx:v1.13.5` |
 | `app/proguard-rules.pro` | keep คลาส sherpa-onnx |
 
 ## วิธีทดสอบบนมือถือ
@@ -48,7 +48,7 @@ Branch: `feat/local-sensevoice-asr` (แตกจาก `fix/live-translate-setu
 
 ## ความเสี่ยงที่รู้อยู่แล้ว
 
-1. **JitPack ครั้งแรก:** ถ้า CI ฟ้องหา `com.github.k2-fsa.sherpa-onnx:sherpa-onnx:v2.0.3` ไม่เจอ ให้กด Re-run หลังรอ 2-5 นาที (JitPack อาจกำลัง build) ถ้ายังไม่ได้ ทางสำรองคือโหลดไฟล์ `.aar` จากหน้า releases v2.0.3 ของ k2-fsa/sherpa-onnx ใส่ `app/libs/` แล้วใช้ `implementation(files(...))`
+1. **JitPack / เวอร์ชัน sherpa-onnx:** CI run #387 และ #388 ล้มเพราะหา `com.github.k2-fsa.sherpa-onnx:sherpa-onnx:v2.0.3` ไม่เจอ (ค้นใน Google, Maven Central และ JitPack แล้ว) จึงเปลี่ยนมาใช้ `v1.13.5` ซึ่งเป็นเวอร์ชันและพิกัดที่หน้า Android ของเอกสารทางการใช้ (ยังไม่ได้ยืนยันว่า CI ผ่านหลังแก้) ถ้ายังหาไม่เจอ ให้กด Re-run หลังรอ 2-5 นาที (JitPack อาจกำลัง build) ถ้ายังไม่ได้ ทางสำรองคือโหลดไฟล์ `.aar` จากหน้า releases ของ k2-fsa/sherpa-onnx ใส่ `app/libs/` แล้วใช้ `implementation(files(...))` หมายเหตุ: พิกัด `com.github.k2-fsa:sherpa-onnx:v2.0.1` ในเอกสาร Java/Kotlin (ตัวอย่างรันบน JDK เดสก์ท็อป) น่าจะไม่ใช่ AAR ของ Android ยังไม่ได้ทดสอบ จึงไม่ใช้แทน
 2. **ลิงก์โมเดล:** โหลดจาก Hugging Face repo `csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09` ไฟล์ `model.int8.onnx` กับ `tokens.txt` (ค่าคงที่อยู่บนสุดของ `LocalAsr.kt`) ผมยังไม่ได้ลองโหลดจริงจากเครื่องนี้
 3. **ขนาด APK:** native lib รวมหลาย ABI ทำให้ไฟล์ใหญ่ขึ้น ถ้าอยากลด ใส่ `ndk { abiFilters += "arm64-v8a" }` ใน `defaultConfig` (POCO X7 Pro เป็น arm64)
 4. **ยังต้องมี Groq key** เพื่อเริ่มเซสชัน (ด่านตรวจคีย์เดิมใน `SubtitleSessionService`) แม้ถอดเสียงในเครื่องแล้ว ยังไม่ได้ปลดด่านนี้
