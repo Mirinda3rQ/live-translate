@@ -108,7 +108,7 @@ class GeminiFlashTranslationClient {
             .header("x-goog-api-key", apiKey)
             .header("Content-Type", "application/json")
             .post(body).build()
-        httpClient.newCall(request).execute().use { response ->
+        textHttpClient.newCall(request).execute().use { response ->
             val responseText = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
                 val detail = runCatching {
@@ -265,6 +265,17 @@ class GeminiFlashTranslationClient {
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .callTimeout(35, TimeUnit.SECONDS)
+            .build()
+
+        /**
+         * Live subtitle text translation must fail fast: a Gemini call that hangs for 30 s
+         * stalls every chunk queued behind it. On timeout the caller falls back to Groq Chat.
+         */
+        const val TEXT_CALL_TIMEOUT_MS = 3_500L
+        val textHttpClient: OkHttpClient = httpClient.newBuilder()
+            .connectTimeout(2, TimeUnit.SECONDS)
+            .readTimeout(TEXT_CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            .callTimeout(TEXT_CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .build()
     }
 }
