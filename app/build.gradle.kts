@@ -136,8 +136,10 @@ dependencies {
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // On-device speech recognition (SenseVoice). Same coordinates as the official
-    // sherpa-onnx Android demo at tag v2.0.3; bundles the Kotlin API + native libs.
-    implementation("com.github.k2-fsa.sherpa-onnx:sherpa-onnx:v2.0.3")
+    // sherpa-onnx Android demos (k2-fsa.github.io/sherpa/onnx/java-api/android.html);
+    // bundles the Kotlin API + native libs. v2.0.3 was not found on JitPack under this
+    // group (CI run #388), so this is pinned to the version those docs use.
+    implementation("com.github.k2-fsa.sherpa-onnx:sherpa-onnx:v1.13.5")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
 
