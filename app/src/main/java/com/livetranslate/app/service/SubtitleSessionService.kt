@@ -90,7 +90,12 @@ class SubtitleSessionService : Service() {
     private val translationMutex = Mutex()
     private val flashTranslationClient = GeminiFlashTranslationClient()
     private val groqTranslationClient = GroqTranslationClient()
-    private val geminiCircuitBreaker = com.livetranslate.app.live.ProviderCircuitBreaker()
+    // Open on the first failure and stay open for 2 min: for live subtitles every retry of a
+    // flaky Gemini costs seconds, while Groq Chat is already fast enough on its own.
+    private val geminiCircuitBreaker = com.livetranslate.app.live.ProviderCircuitBreaker(
+        failureThreshold = 1,
+        cooldownMs = 120_000L,
+    )
     /** Last few source-language lines, sent to Gemini as translation context (hybrid mode). */
     private val recentTranscripts = ArrayDeque<String>()
     private val recentTranslations = ArrayDeque<String>()
@@ -464,6 +469,9 @@ class SubtitleSessionService : Service() {
         val app = application as LiveTranslateApp
         val queue = Channel<ByteArray>(Channel.UNLIMITED)
         flashAudioQueue = queue
+        // Chunks waiting in [queue]. Live subtitles that arrive many seconds late are useless,
+        // so when more than MAX_PENDING_CHUNKS are waiting the oldest ones are skipped.
+        val pendingChunks = java.util.concurrent.atomic.AtomicInteger(0)
         synchronized(flashAudioBufferLock) { flashAudioBuffer = ByteArrayOutputStream() }
         speechChunker.reset()
         flashTranslationJob = scope.launch {
@@ -474,6 +482,11 @@ class SubtitleSessionService : Service() {
             var usingGeminiFallback = false
             var hybridStatusShown = false
             for (pcm in queue) {
+                val waitingBehind = pendingChunks.decrementAndGet()
+                if (waitingBehind >= MAX_PENDING_CHUNKS) {
+                    diag("drop", "stale chunk ${pcm.size / 32} ms skipped; $waitingBehind newer chunks waiting")
+                    continue
+                }
                 translationMutex.withLock {
                     if (!stopping) {
                         try {
@@ -645,7 +658,8 @@ class SubtitleSessionService : Service() {
             // not split mid-word before transcription.
             speechChunker.offer(pcm, hasAudibleMediaAudio(pcm)).forEach {
                 diag("audio", "chunk ${it.size / 32} ms")
-                queue.trySend(it)
+                pendingChunks.incrementAndGet()
+                if (!queue.trySend(it).isSuccess) pendingChunks.decrementAndGet()
             }
         }
         val onError: (String) -> Unit = { message -> scope.launch { stopEverything(message, error = true) } }
@@ -1394,6 +1408,7 @@ class SubtitleSessionService : Service() {
         private const val RECONNECT_BASE_DELAY_MS = 1_500L
         private const val RECOGNITION_RESTART_DELAY_MS = 350L
         private const val HYBRID_CONTEXT_LINES = 5
+        private const val MAX_PENDING_CHUNKS = 2
         private const val JAPANESE_LOCALE = "ja-JP"
         private const val CHINESE_LOCALE = "zh-CN"
         const val ACTION_START = "com.livetranslate.app.action.START_SUBTITLE"
