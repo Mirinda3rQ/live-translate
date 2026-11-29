@@ -83,7 +83,9 @@ class SubtitleSessionService : Service() {
     private var flashAudioQueue: Channel<ByteArray>? = null
     private var flashAudioBuffer = ByteArrayOutputStream()
     private val flashAudioBufferLock = Any()
-    private val speechChunker = com.livetranslate.app.audio.SpeechChunker()
+    // Cap continuous speech at 2 s (default 3 s): with background audio the energy gate rarely
+    // sees a pause, so the cap is what decides how late each subtitle appears.
+    private val speechChunker = com.livetranslate.app.audio.SpeechChunker(maxChunkBytes = 64_000)
     private var flashSpeechRecognizer: SpeechRecognizer? = null
     private var reconnectAttempts = 0
     private val recognitionHandler = Handler(Looper.getMainLooper())
