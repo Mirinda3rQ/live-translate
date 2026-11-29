@@ -135,6 +135,9 @@ dependencies {
     implementation("top.yukonga.miuix.kmp:miuix-squircle:0.9.3")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // On-device speech recognition (SenseVoice). Same coordinates as the official
+    // sherpa-onnx Android demo at tag v2.0.3; bundles the Kotlin API + native libs.
+    implementation("com.github.k2-fsa.sherpa-onnx:sherpa-onnx:v2.0.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
 

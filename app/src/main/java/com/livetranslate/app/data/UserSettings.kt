@@ -24,6 +24,10 @@ data class UserSettings(
     val geminiFlashSourceLanguage: String = Defaults.GEMINI_FLASH_SOURCE_LANGUAGE,
     val geminiFlashSystemInstructions: String = Defaults.GEMINI_FLASH_SYSTEM_INSTRUCTIONS,
     val customPrompt: String = Defaults.CUSTOM_PROMPT,
+    /** Transcribe on-device with SenseVoice instead of Groq Whisper (Groq provider only). */
+    val localAsrEnabled: Boolean = Defaults.LOCAL_ASR_ENABLED,
+    /** SenseVoice language hint: auto, ja, en, zh, ko or yue. */
+    val localAsrLanguage: String = Defaults.LOCAL_ASR_LANGUAGE,
 ) {
     /** The single prompt shared by Gemini Live, Gemini Flash, and Groq. */
     val effectiveCustomPrompt: String
@@ -51,6 +55,8 @@ data class UserSettings(
         const val OVERLAY_WIDTH_DP = 360
         const val OVERLAY_HEIGHT_DP = 120
         const val CUSTOM_PROMPT = ""
+        const val LOCAL_ASR_ENABLED = false
+        const val LOCAL_ASR_LANGUAGE = "auto"
         val AUDIO_SOURCE: AudioSourceMode = AudioSourceMode.MEDIA
     }
 }

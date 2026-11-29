@@ -34,6 +34,8 @@ class UserSettingsRepository(private val context: Context) {
         val geminiFlashSourceLanguage = stringPreferencesKey("gemini_flash_source_language")
         val geminiFlashSystemInstructions = stringPreferencesKey("gemini_flash_system_instructions")
         val customPrompt = stringPreferencesKey("custom_prompt")
+        val localAsrEnabled = booleanPreferencesKey("local_asr_enabled")
+        val localAsrLanguage = stringPreferencesKey("local_asr_language")
     }
 
     val settings: Flow<UserSettings> = context.dataStore.data.map { prefs ->
@@ -61,6 +63,8 @@ class UserSettingsRepository(private val context: Context) {
             prefs[Keys.geminiFlashSourceLanguage] = next.geminiFlashSourceLanguage
             prefs[Keys.geminiFlashSystemInstructions] = next.geminiFlashSystemInstructions
             prefs[Keys.customPrompt] = next.customPrompt
+            prefs[Keys.localAsrEnabled] = next.localAsrEnabled
+            prefs[Keys.localAsrLanguage] = next.localAsrLanguage
         }
     }
 
@@ -102,5 +106,7 @@ class UserSettingsRepository(private val context: Context) {
         geminiFlashSystemInstructions = this[Keys.geminiFlashSystemInstructions]
             ?: UserSettings.Defaults.GEMINI_FLASH_SYSTEM_INSTRUCTIONS,
         customPrompt = this[Keys.customPrompt] ?: UserSettings.Defaults.CUSTOM_PROMPT,
+        localAsrEnabled = this[Keys.localAsrEnabled] ?: UserSettings.Defaults.LOCAL_ASR_ENABLED,
+        localAsrLanguage = this[Keys.localAsrLanguage] ?: UserSettings.Defaults.LOCAL_ASR_LANGUAGE,
     )
 }

@@ -1,5 +1,6 @@
 package com.livetranslate.app.live
 
+import com.livetranslate.app.audio.LocalAsr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -42,11 +43,16 @@ class GroqTranslationClient {
         apiKey: String,
         speechModel: String = "whisper-large-v3-turbo",
     ): String = withContext(Dispatchers.IO) {
-        require(apiKey.isNotBlank()) { "Missing Groq API key" }
         require(pcm16kMono.size >= 16_000) { "Not enough audio for transcription" }
         // Ignore near-silent media chunks. Whisper can hallucinate common phrases
         // (for example, polite sign-offs) when given silence or very faint noise.
         if (isNearSilence(pcm16kMono)) return@withContext ""
+
+        // On-device SenseVoice (Settings > local transcription). Returns null when it is
+        // off, the model is not downloaded, or inference failed: then Groq Whisper is used.
+        LocalAsr.transcribeIfEnabled(pcm16kMono)?.let { return@withContext it }
+
+        require(apiKey.isNotBlank()) { "Missing Groq API key" }
 
         val wav = pcm16kToWav(pcm16kMono, 16_000)
         val audioBody = wav.toRequestBody("audio/wav".toMediaType())

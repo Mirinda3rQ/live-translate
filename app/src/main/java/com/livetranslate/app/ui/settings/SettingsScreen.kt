@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.livetranslate.app.BuildConfig
 import com.livetranslate.app.R
+import com.livetranslate.app.audio.LocalAsr
 import com.livetranslate.app.data.ApiKeyStore
 import com.livetranslate.app.data.TranslationProvider
 import com.livetranslate.app.ui.components.PageTitle
@@ -363,6 +364,12 @@ fun SettingsScreen(
                     Hint("ภาษาต้นฉบับ: ตรวจจับอัตโนมัติ (Whisper ฟังแล้วเลือกภาษาให้เอง)")
                 }
             }
+            LocalAsrSection(
+                enabled = settings.localAsrEnabled,
+                language = settings.localAsrLanguage,
+                onEnabledChange = { on -> viewModel.update { it.copy(localAsrEnabled = on) } },
+                onLanguageChange = { code -> viewModel.update { it.copy(localAsrLanguage = code) } },
+            )
         }
 
         // ---------------------------------------------------------------- Subtitle display
@@ -629,6 +636,7 @@ fun SettingsScreen(
                             appendLine("provider=${settings.translationProvider} geminiModel=${settings.modelId} target=${settings.targetLanguageCode} audio=${settings.audioSourceMode}")
                             appendLine("groqChatModel=$groqChatModel groqSpeechModel=$groqSpeechModel")
                             appendLine("customPromptChars=${settings.customPrompt.length}")
+                            appendLine("localAsr=${settings.localAsrEnabled} lang=${settings.localAsrLanguage} model=${LocalAsr.modelState.value}")
                         }
                         val report = com.livetranslate.app.util.DiagnosticsLog.buildReport(header)
                         runCatching {
