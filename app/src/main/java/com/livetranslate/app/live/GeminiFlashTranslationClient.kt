@@ -35,6 +35,7 @@ class GeminiFlashTranslationClient {
                     ),
                 )
                 .put("safetySettings", safetySettings())
+                .put("generationConfig", JSONObject().put("thinkingConfig", JSONObject().put("thinkingLevel", "low")))
                 .toString()
                 .toRequestBody(JSON_MEDIA_TYPE)
             val request = Request.Builder()
@@ -84,7 +85,9 @@ class GeminiFlashTranslationClient {
         require(apiKey.isNotBlank()) { "Missing API key" }
         val userText = buildString {
             if (previousLines.isNotEmpty()) {
-                append("Previous lines of the same video (context only; do not translate or repeat them):\n")
+                append("Previous lines of the same video, shown as: source => Thai translation already shown to the viewer. ")
+                append("Context only: never translate or repeat them. Keep names, pronouns, speaker gender, tone and terminology consistent with the Thai already used, ")
+                append("and if the new line continues an unfinished sentence, translate it as a continuation.\n")
                 previousLines.forEach { append("- ").append(it).append('\n') }
                 append('\n')
             }
@@ -99,13 +102,13 @@ class GeminiFlashTranslationClient {
                 JSONObject().put("text", thaiOnlySystemInstruction(systemInstructions)),
             )))
             .put("safetySettings", safetySettings())
-            .put("generationConfig", JSONObject().put("temperature", 0.3))
+            .put("generationConfig", JSONObject().put("thinkingConfig", JSONObject().put("thinkingLevel", "low")))
             .toString().toRequestBody(JSON_MEDIA_TYPE)
         val request = Request.Builder().url(ENDPOINT)
             .header("x-goog-api-key", apiKey)
             .header("Content-Type", "application/json")
             .post(body).build()
-        httpClient.newCall(request).execute().use { response ->
+        textHttpClient.newCall(request).execute().use { response ->
             val responseText = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
                 val detail = runCatching {
@@ -147,6 +150,7 @@ class GeminiFlashTranslationClient {
                 JSONObject().put("text", thaiOnlySystemInstruction(systemInstructions)),
             )))
             .put("safetySettings", safetySettings())
+            .put("generationConfig", JSONObject().put("thinkingConfig", JSONObject().put("thinkingLevel", "low")))
             .toString().toRequestBody(JSON_MEDIA_TYPE)
         val request = Request.Builder().url(ENDPOINT)
             .header("x-goog-api-key", apiKey)
@@ -261,6 +265,17 @@ class GeminiFlashTranslationClient {
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .callTimeout(35, TimeUnit.SECONDS)
+            .build()
+
+        /**
+         * Live subtitle text translation must fail fast: a Gemini call that hangs for 30 s
+         * stalls every chunk queued behind it. On timeout the caller falls back to Groq Chat.
+         */
+        const val TEXT_CALL_TIMEOUT_MS = 3_500L
+        val textHttpClient: OkHttpClient = httpClient.newBuilder()
+            .connectTimeout(2, TimeUnit.SECONDS)
+            .readTimeout(TEXT_CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            .callTimeout(TEXT_CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .build()
     }
 }
