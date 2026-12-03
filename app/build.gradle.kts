@@ -1,3 +1,5 @@
+import java.net.URI
+import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
@@ -114,7 +116,7 @@ val sherpaOnnxSha256 = "c4ef49e309f24fcee5c106b8a279481aaecaabb078cd37b2cd6e9a62
 val sherpaOnnxAar = layout.projectDirectory.file("libs/sherpa-onnx-$sherpaOnnxVersion.aar").asFile
 
 fun sha256Of(file: File): String =
-    java.security.MessageDigest.getInstance("SHA-256").let { md ->
+    MessageDigest.getInstance("SHA-256").let { md ->
         file.inputStream().use { input ->
             val buf = ByteArray(64 * 1024)
             while (true) {
@@ -136,7 +138,7 @@ val downloadSherpaOnnxAar by tasks.registering {
         val part = File(sherpaOnnxAar.parentFile, sherpaOnnxAar.name + ".part")
         val url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$sherpaOnnxVersion/sherpa-onnx-$sherpaOnnxVersion.aar"
         logger.lifecycle("Downloading $url")
-        val conn = java.net.URI(url).toURL().openConnection().apply {
+        val conn = URI(url).toURL().openConnection().apply {
             connectTimeout = 30_000
             readTimeout = 60_000
         }
