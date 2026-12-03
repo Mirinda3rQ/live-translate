@@ -33,7 +33,8 @@ class GroqTransientException(message: String) : java.io.IOException(message)
 class GroqRefusalException(message: String) : IllegalStateException(message)
 
 /**
- * Chunked Groq path: Whisper auto-detects the spoken language, then GPT-OSS translates it into Thai.
+ * Chunked Groq path: the transcript comes from on-device SenseVoice (or Groq Whisper when that is
+ * unavailable), then a Groq chat model (Qwen by default) translates it into Thai.
  * This is near-live (short audio chunks), not the Gemini Live WebSocket protocol.
  */
 class GroqTranslationClient {
@@ -271,7 +272,7 @@ class GroqTranslationClient {
     internal companion object {
         /** Pseudo chat-model id: Groq transcribes, Gemini translates the text with context. */
         const val HYBRID_GEMINI_MODEL = "gemini-hybrid"
-        const val DEFAULT_CHAT_MODEL = "openai/gpt-oss-120b"
+        const val DEFAULT_CHAT_MODEL = "qwen/qwen3.8-27b"
 
         /** The hybrid pseudo-model is not a Groq model; when Groq must translate, use the default. */
         fun effectiveChatModel(model: String): String =

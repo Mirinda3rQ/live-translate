@@ -36,6 +36,12 @@ android {
         versionName = (findProperty("VERSION_NAME") as String?) ?: "0.1.0"
         buildConfigField("String", "GIT_SHA", "\"$gitSha\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // sherpa-onnx ships 4 ABIs (~120 MB of .so). Phones are arm64-v8a; override with
+        // -PABIS=arm64-v8a,armeabi-v7a (comma separated) if an older 32-bit device is needed.
+        ndk {
+            abiFilters += ((findProperty("ABIS") as String?) ?: "arm64-v8a")
+                .split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        }
     }
 
     // Signing must be deterministic across CI runs (fresh VMs regenerate a
@@ -101,6 +107,50 @@ android {
     }
 }
 
+// On-device SenseVoice runtime (sherpa-onnx). The official AAR is attached to the GitHub
+// release, so it is fetched from there (no JitPack) and checked against a pinned SHA-256.
+val sherpaOnnxVersion = "1.13.7"
+val sherpaOnnxSha256 = "c4ef49e309f24fcee5c106b8a279481aaecaabb078cd37b2cd6e9a62cc8a73c8"
+val sherpaOnnxAar = layout.projectDirectory.file("libs/sherpa-onnx-$sherpaOnnxVersion.aar").asFile
+
+fun sha256Of(file: File): String =
+    java.security.MessageDigest.getInstance("SHA-256").let { md ->
+        file.inputStream().use { input ->
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                md.update(buf, 0, n)
+            }
+        }
+        md.digest().joinToString("") { "%02x".format(it) }
+    }
+
+val downloadSherpaOnnxAar by tasks.registering {
+    description = "Downloads the sherpa-onnx Android AAR (on-device SenseVoice) into app/libs."
+    inputs.property("version", sherpaOnnxVersion)
+    outputs.file(sherpaOnnxAar)
+    doLast {
+        if (sherpaOnnxAar.isFile && sha256Of(sherpaOnnxAar) == sherpaOnnxSha256) return@doLast
+        sherpaOnnxAar.parentFile.mkdirs()
+        val part = File(sherpaOnnxAar.parentFile, sherpaOnnxAar.name + ".part")
+        val url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$sherpaOnnxVersion/sherpa-onnx-$sherpaOnnxVersion.aar"
+        logger.lifecycle("Downloading $url")
+        val conn = java.net.URI(url).toURL().openConnection().apply {
+            connectTimeout = 30_000
+            readTimeout = 60_000
+        }
+        conn.getInputStream().use { input -> part.outputStream().use { input.copyTo(it) } }
+        val actual = sha256Of(part)
+        if (actual != sherpaOnnxSha256) {
+            part.delete()
+            throw GradleException("sherpa-onnx AAR checksum mismatch: expected $sherpaOnnxSha256 but got $actual")
+        }
+        sherpaOnnxAar.delete()
+        if (!part.renameTo(sherpaOnnxAar)) throw GradleException("Could not move $part to $sherpaOnnxAar")
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
@@ -135,11 +185,9 @@ dependencies {
     implementation("top.yukonga.miuix.kmp:miuix-squircle:0.9.3")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    // On-device speech recognition (SenseVoice). Same coordinates as the official
-    // sherpa-onnx Android demos (k2-fsa.github.io/sherpa/onnx/java-api/android.html);
-    // bundles the Kotlin API + native libs. v2.0.3 was not found on JitPack under this
-    // group (CI run #388), so this is pinned to the version those docs use.
-    implementation("com.github.k2-fsa.sherpa-onnx:sherpa-onnx:v1.13.5")
+    // On-device speech recognition (SenseVoice) via the official sherpa-onnx Android AAR,
+    // downloaded by the downloadSherpaOnnxAar task above.
+    implementation(files(sherpaOnnxAar).builtBy(downloadSherpaOnnxAar))
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
 

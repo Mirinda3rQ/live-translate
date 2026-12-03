@@ -6,7 +6,7 @@ package com.livetranslate.app.data
  * Live API auto-detects source language; the optional text test mode can pin its on-device ASR locale.
  */
 data class UserSettings(
-    val translationProvider: TranslationProvider = TranslationProvider.GEMINI,
+    val translationProvider: TranslationProvider = TranslationProvider.GROQ,
     val endpoint: String = Defaults.ENDPOINT,
     val modelId: String = Defaults.MODEL_ID,
     val targetLanguageCode: String = Defaults.TARGET_LANGUAGE,
@@ -24,7 +24,7 @@ data class UserSettings(
     val geminiFlashSourceLanguage: String = Defaults.GEMINI_FLASH_SOURCE_LANGUAGE,
     val geminiFlashSystemInstructions: String = Defaults.GEMINI_FLASH_SYSTEM_INSTRUCTIONS,
     val customPrompt: String = Defaults.CUSTOM_PROMPT,
-    /** Transcribe on-device with SenseVoice instead of Groq Whisper (Groq provider only). */
+    /** Transcribe on-device with SenseVoice (CJK model) instead of Groq Whisper (Groq provider only). */
     val localAsrEnabled: Boolean = Defaults.LOCAL_ASR_ENABLED,
     /** SenseVoice language hint: auto, ja, en, zh, ko or yue. */
     val localAsrLanguage: String = Defaults.LOCAL_ASR_LANGUAGE,
@@ -55,7 +55,7 @@ data class UserSettings(
         const val OVERLAY_WIDTH_DP = 360
         const val OVERLAY_HEIGHT_DP = 120
         const val CUSTOM_PROMPT = ""
-        const val LOCAL_ASR_ENABLED = false
+        const val LOCAL_ASR_ENABLED = true
         const val LOCAL_ASR_LANGUAGE = "auto"
         val AUDIO_SOURCE: AudioSourceMode = AudioSourceMode.MEDIA
     }

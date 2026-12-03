@@ -9,6 +9,9 @@
 *.dex
 *.class
 
+# Downloaded by Gradle (sherpa-onnx AAR, ~49 MB)
+app/libs/
+
 # Local config / secrets
 local.properties
 *.jks

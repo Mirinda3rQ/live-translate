@@ -49,7 +49,7 @@ fun LocalAsrSection(
     LaunchedEffect(Unit) { LocalAsr.refreshState() }
 
     SmallTitle(
-        text = "ถอดเสียงในเครื่อง (SenseVoice) · ทดลอง",
+        text = "ถอดเสียงในเครื่อง (SenseVoice CJK)",
         modifier = Modifier.padding(horizontal = 24.dp),
     )
     SectionCard {
@@ -93,8 +93,8 @@ fun LocalAsrSection(
                         label = if (enabled) "ยังไม่มีโมเดล · ตอนนี้ยังใช้ Groq Whisper อยู่" else "ยังไม่ได้ดาวน์โหลดโมเดล",
                         tone = StatusTone.Warn,
                     )
-                    DownloadButton("ดาวน์โหลดโมเดล (~200 MB)")
-                    Hint("แนะนำให้ต่อ Wi-Fi และเปิดหน้านี้ค้างไว้ระหว่างโหลด ถ้าหลุดกดอีกครั้งจะโหลดต่อจากเดิม")
+                    DownloadButton("ดาวน์โหลดโมเดล (~230 MB)")
+                    Hint("ถ้าเปิดสวิตช์ไว้และต่อ Wi-Fi แอปจะโหลดให้เองอัตโนมัติ (ไม่โหลดบนเน็ตมือถือ) ถ้าหลุดกดอีกครั้งจะโหลดต่อจากเดิม")
                 }
             }
 

@@ -1,6 +1,8 @@
 package com.livetranslate.app.audio
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.SystemClock
 import android.util.Log
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
@@ -30,12 +32,13 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 /**
- * On-device speech-to-text with SenseVoice (sherpa-onnx), used instead of Groq Whisper when
- * the user turns it on in Settings. Input is the same 16 kHz mono 16-bit PCM chunk that
+ * On-device speech-to-text with SenseVoice (sherpa-onnx; the zh/en/ja/ko/yue "CJK" model),
+ * used instead of Groq Whisper while it is enabled in Settings (on by default). Input is the same 16 kHz mono 16-bit PCM chunk that
  * [SpeechChunker] already produces, so nothing upstream changes.
  *
- * - The model (~200 MB) is downloaded once from Hugging Face into app-private storage, with
- *   resume support, and never bundled in the APK.
+ * - The model (~230 MB) is downloaded once from Hugging Face (with a mirror as backup) into
+ *   app-private storage, with resume support, and never bundled in the APK. When the model is
+ *   missing and the phone is on an unmetered network (Wi-Fi) the download starts by itself.
  * - [transcribeIfEnabled] returns null whenever it cannot do the job (off, model missing,
  *   native error) so the caller falls back to Groq Whisper instead of losing subtitles.
  * - Every call writes its timing to [DiagnosticsLog] (tag `local-asr`): look at `decode_ms`
@@ -45,12 +48,17 @@ object LocalAsr {
     private const val TAG = "LocalAsr"
 
     private const val MODEL_REPO = "csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09"
+
+    /** Tried in order; the second is a public mirror of the same repository. */
+    private val MODEL_HOSTS = listOf("https://huggingface.co", "https://hf-mirror.com")
+    private const val PREFS = "local_asr"
+    private const val PREF_AUTO_DOWNLOAD_OFF = "auto_download_off"
     private const val MODEL_FILE = "model.int8.onnx"
     private const val TOKENS_FILE = "tokens.txt"
     private const val MODEL_DIR_NAME = "sense-voice-int8-2025-09-09"
 
-    /** A complete model is far larger than this; anything smaller is a truncated download. */
-    private const val MIN_MODEL_BYTES = 50L * 1024 * 1024
+    /** The real file is 237 MB; anything smaller than this is a truncated download. */
+    private const val MIN_MODEL_BYTES = 200L * 1024 * 1024
     private const val SAMPLE_RATE = 16_000
     private const val NUM_THREADS = 4
 
@@ -93,6 +101,9 @@ object LocalAsr {
         refreshState()
     }
 
+    /** True when the model files are on disk, so [transcribeIfEnabled] can run offline. */
+    fun isModelReady(): Boolean = appContext?.let(::isModelOnDisk) == true
+
     /** Called whenever the "local transcription" settings change (and once at app start). */
     fun configure(enabled: Boolean, language: String) {
         val lang = if (language in SUPPORTED_LANGUAGES) language else "auto"
@@ -104,6 +115,7 @@ object LocalAsr {
         warnedNoModel = false
         if (enabled) {
             scope.launch { preload() }
+            autoDownloadIfNeeded()
         } else if (wasEnabled) {
             scope.launch { releaseRecognizer() }
         }
@@ -125,10 +137,37 @@ object LocalAsr {
         _modelState.value = if (isModelOnDisk(ctx)) ModelState.Ready else ModelState.NotDownloaded
     }
 
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    private fun isOnUnmeteredNetwork(ctx: Context): Boolean = runCatching {
+        val cm = ctx.getSystemService(ConnectivityManager::class.java)
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+        caps != null &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+    }.getOrDefault(false)
+
+    /**
+     * Local transcription is on but the model is missing: fetch it without asking, but only on
+     * Wi-Fi/unmetered data, and not again after the user cancelled or deleted it themselves.
+     */
+    private fun autoDownloadIfNeeded() {
+        val ctx = appContext ?: return
+        if (isModelOnDisk(ctx) || downloadJob?.isActive == true) return
+        if (prefs(ctx).getBoolean(PREF_AUTO_DOWNLOAD_OFF, false)) return
+        if (!isOnUnmeteredNetwork(ctx)) {
+            DiagnosticsLog.add("local-asr", "model missing; waiting for Wi-Fi or a manual download")
+            return
+        }
+        DiagnosticsLog.add("local-asr", "model missing; auto-downloading on unmetered network")
+        startDownload(auto = true)
+    }
+
     /** Starts (or resumes) the model download. Safe to call repeatedly. */
-    fun startDownload() {
+    fun startDownload(auto: Boolean = false) {
         val ctx = appContext ?: return
         if (downloadJob?.isActive == true) return
+        if (!auto) prefs(ctx).edit().putBoolean(PREF_AUTO_DOWNLOAD_OFF, false).apply()
         _modelState.value = ModelState.Downloading(0L, -1L)
         downloadJob = scope.launch {
             try {
@@ -152,6 +191,7 @@ object LocalAsr {
 
     /** Stops a running download; the partial file is kept so the next start resumes. */
     fun cancelDownload() {
+        appContext?.let { prefs(it).edit().putBoolean(PREF_AUTO_DOWNLOAD_OFF, true).apply() }
         downloadJob?.cancel()
         downloadJob = null
         refreshState()
@@ -159,6 +199,7 @@ object LocalAsr {
 
     fun deleteModel() {
         val ctx = appContext ?: return
+        prefs(ctx).edit().putBoolean(PREF_AUTO_DOWNLOAD_OFF, true).apply()
         downloadJob?.cancel()
         downloadJob = null
         scope.launch {
@@ -173,13 +214,32 @@ object LocalAsr {
         // A file at its final path was only ever renamed there after a complete download.
         if (dest.isFile && dest.length() > 0L && (name != MODEL_FILE || dest.length() >= MIN_MODEL_BYTES)) return
 
+        var lastError: IOException? = null
+        for ((index, host) in MODEL_HOSTS.withIndex()) {
+            try {
+                downloadFileFrom(host, name, dest, reportProgress)
+                return
+            } catch (e: IOException) {
+                lastError = e
+                DiagnosticsLog.add("local-asr", "download from $host failed: ${e.message}")
+                val part = File(dest.parentFile, "$name.part")
+                // Bytes already arrived: keep them and let the next attempt resume from the same
+                // host instead of restarting a 230 MB download on a mirror.
+                if (part.isFile && part.length() > 0L) throw e
+                if (index == MODEL_HOSTS.lastIndex) throw e
+            }
+        }
+        throw lastError ?: IOException("ดาวน์โหลดไม่สำเร็จ")
+    }
+
+    private suspend fun downloadFileFrom(host: String, name: String, dest: File, reportProgress: Boolean) {
         withContext(Dispatchers.IO) {
             val part = File(dest.parentFile, "$name.part")
             var attempt = 0
             while (true) {
                 val resumeFrom = if (part.isFile) part.length() else 0L
                 val request = Request.Builder()
-                    .url("https://huggingface.co/$MODEL_REPO/resolve/main/$name")
+                    .url("$host/$MODEL_REPO/resolve/main/$name")
                     .header("User-Agent", "live-translate-android")
                     .apply { if (resumeFrom > 0L) header("Range", "bytes=$resumeFrom-") }
                     .build()

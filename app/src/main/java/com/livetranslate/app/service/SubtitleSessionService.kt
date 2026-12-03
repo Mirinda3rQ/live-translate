@@ -21,6 +21,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.livetranslate.app.LiveTranslateApp
 import com.livetranslate.app.R
+import com.livetranslate.app.audio.LocalAsr
 import com.livetranslate.app.audio.MicAudioCapturer
 import com.livetranslate.app.audio.PcmMixer
 import com.livetranslate.app.audio.SystemAudioCapturer
@@ -100,6 +101,10 @@ class SubtitleSessionService : Service() {
         failureThreshold = 1,
         cooldownMs = 120_000L,
     )
+    /** Until this elapsed-realtime, Groq chat is skipped (it was rate limited) and Gemini text translates. */
+    private var groqChatBlockedUntilMs = 0L
+    /** True while Gemini text is standing in for a failing Groq chat model (to restore the status later). */
+    private var geminiTextBackupActive = false
     /** Last few source-language lines, sent to Gemini as translation context (hybrid mode). */
     private val recentTranscripts = ArrayDeque<String>()
     private val recentTranslations = ArrayDeque<String>()
@@ -439,7 +444,7 @@ class SubtitleSessionService : Service() {
                 startFlashAudioCapture(key)
                 SessionBus.setStatus(
                     SessionBus.Status.Running,
-                    "Groq กำลังแปลเสียงเป็นภาษาไทย",
+                    groqRunningMessage(),
                 )
                 return
             }
@@ -447,7 +452,7 @@ class SubtitleSessionService : Service() {
                 startFlashAudioCapture(key)
                 SessionBus.setStatus(
                 SessionBus.Status.Running,
-                if (currentSettings.translationProvider == TranslationProvider.GROQ) "Groq กำลังแปลเสียงเป็นภาษาไทย" else getString(R.string.gemini_flash_test_running),
+                if (currentSettings.translationProvider == TranslationProvider.GROQ) groqRunningMessage() else getString(R.string.gemini_flash_test_running),
             )
                 return
             }
@@ -540,6 +545,7 @@ class SubtitleSessionService : Service() {
                                                     systemPrompt = currentSettings.effectiveCustomPrompt,
                                                     useGeminiText = useHybrid,
                                                     groqChatModel = groqChatModel,
+                                                    lastGroqKey = keyIndex == groqKeys.lastIndex,
                                                 )
                                                 break
                                             } catch (e: GroqRateLimitException) {
@@ -560,7 +566,7 @@ class SubtitleSessionService : Service() {
                                                 usingGeminiFallback = false
                                                 SessionBus.setStatus(
                                                     SessionBus.Status.Running,
-                                                    "Groq กำลังแปลเสียงเป็นภาษาไทย",
+                                                    groqRunningMessage(),
                                                 )
                                             }
                                         }
@@ -720,6 +726,7 @@ class SubtitleSessionService : Service() {
         systemPrompt: String,
         useGeminiText: Boolean = true,
         groqChatModel: String = GroqTranslationClient.DEFAULT_CHAT_MODEL,
+        lastGroqKey: Boolean = true,
     ): String {
         if (useGeminiText && geminiKey.isBlank()) {
             throw IllegalStateException("Gemini API Key is required for the selected Gemini hybrid translation model")
@@ -783,8 +790,75 @@ class SubtitleSessionService : Service() {
             }
         }
 
+        var translationVia = if (useGeminiText) "gemini-text" else "groq-chat"
+
+        /**
+         * Primary Groq chat model (Qwen) failed or is cooling down: translate the SAME transcript
+         * with Gemini text (BLOCK_NONE, previous lines as context) instead of re-sending the audio.
+         * Rethrows [cause] when Gemini cannot help, so the caller's last-resort handling still runs.
+         */
+        suspend fun translateWithGeminiTextBackup(cause: Exception?, reason: String): String {
+            if (geminiKey.isBlank() || !geminiCircuitBreaker.allowRequest()) {
+                throw cause ?: IllegalStateException("Gemini backup unavailable")
+            }
+            return try {
+                if (!geminiTextBackupActive) {
+                    geminiTextBackupActive = true
+                    SessionBus.setStatus(SessionBus.Status.Running, "Groq Qwen ใช้งานไม่ได้ชั่วคราว · Gemini แปลแทน")
+                }
+                val result = flashTranslationClient.translateTranscriptToThai(
+                    transcript, context, geminiKey, systemPrompt,
+                )
+                if (result.isBlank()) throw IllegalStateException("Gemini returned an empty translation")
+                geminiCircuitBreaker.recordSuccess()
+                translationVia = "gemini-text-backup"
+                diag("provider", "translation=gemini-text-backup reason=$reason")
+                result
+            } catch (e: CancellationException) {
+                throw e
+            } catch (geminiError: Exception) {
+                geminiCircuitBreaker.recordFailure()
+                diag("fallback", "gemini text backup failed: ${geminiError.message}")
+                throw cause ?: geminiError
+            }
+        }
+
         val translated = if (!useGeminiText) {
-            translateWithGroqFallback()
+            if (geminiKey.isNotBlank() && android.os.SystemClock.elapsedRealtime() < groqChatBlockedUntilMs) {
+                // Groq chat was rate limited a moment ago: go straight to Gemini, and only come
+                // back to Groq if Gemini itself fails.
+                try {
+                    translateWithGeminiTextBackup(null, "groq-cooldown")
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    translateWithGroqFallback()
+                }
+            } else {
+                try {
+                    translateWithGroqFallback().also {
+                        if (geminiTextBackupActive) {
+                            geminiTextBackupActive = false
+                            SessionBus.setStatus(SessionBus.Status.Running, groqRunningMessage())
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: GroqCredentialException) {
+                    // A rejected key: let the caller try the next Groq key first.
+                    if (!lastGroqKey) throw e
+                    diag("fallback", "groq chat key rejected (${e.message}); trying gemini text")
+                    translateWithGeminiTextBackup(e, "groq-credential")
+                } catch (e: GroqRateLimitException) {
+                    if (geminiKey.isNotBlank()) groqChatBlockedUntilMs = android.os.SystemClock.elapsedRealtime() + e.retryAfterMs
+                    diag("fallback", "groq chat rate limited ${e.retryAfterMs} ms (${e.message}); trying gemini text")
+                    translateWithGeminiTextBackup(e, "groq-rate-limit")
+                } catch (e: Exception) {
+                    // Refusal, empty/non-Thai answer, server or network error.
+                    diag("fallback", "groq chat failed (${e.javaClass.simpleName}: ${e.message}); trying gemini text")
+                    translateWithGeminiTextBackup(e, "groq-error")
+                }
+            }
         } else {
             if (!geminiCircuitBreaker.allowRequest()) {
                 val seconds = (geminiCircuitBreaker.remainingCooldownMs() + 999L) / 1_000L
@@ -809,11 +883,7 @@ class SubtitleSessionService : Service() {
             }
         }
 
-        diag("hybrid", "src=\"${transcript.take(120)}\" th=\"${translated.take(120)}\" via=" +
-            when {
-                useGeminiText -> "gemini-text"
-                else -> "groq-chat"
-            })
+        diag("hybrid", "src=\"${transcript.take(120)}\" th=\"${translated.take(120)}\" via=$translationVia")
         recentTranscripts.addLast(transcript)
         recentTranslations.addLast(translated)
         while (recentTranscripts.size > HYBRID_CONTEXT_LINES) recentTranscripts.removeFirst()
@@ -1100,6 +1170,15 @@ class SubtitleSessionService : Service() {
         }
     }
 
+    /** Status line for the Groq pipeline: says whether the transcript comes from on-device SenseVoice. */
+    private fun groqRunningMessage(): String = when {
+        currentSettings.localAsrEnabled && LocalAsr.isModelReady() ->
+            "SenseVoice ถอดเสียงในเครื่อง · แปลเป็นไทย"
+        currentSettings.localAsrEnabled ->
+            "ยังไม่มีโมเดล SenseVoice · ใช้ Groq Whisper ชั่วคราว (โหลดโมเดลได้ในตั้งค่า)"
+        else -> "Groq กำลังแปลเสียงเป็นภาษาไทย"
+    }
+
     /** Reject near-silent PCM before any provider sees it; input is signed 16-bit mono PCM. */
     private fun diag(tag: String, message: String) =
         com.livetranslate.app.util.DiagnosticsLog.add(tag, message)
@@ -1278,7 +1357,7 @@ class SubtitleSessionService : Service() {
                     SessionBus.setStatus(
                         SessionBus.Status.Running,
                         when (currentSettings.translationProvider) {
-                            TranslationProvider.GROQ -> "Groq กำลังแปลเสียงเป็นภาษาไทย"
+                            TranslationProvider.GROQ -> groqRunningMessage()
                             TranslationProvider.GEMINI -> getString(R.string.gemini_flash_test_running)
                         },
                     )

@@ -150,7 +150,7 @@ fun SettingsScreen(
                         }
                         ChoiceTile(
                             title = "Groq",
-                            description = "Whisper + Groq Chat",
+                            description = "SenseVoice + Qwen",
                             selected = settings.translationProvider == TranslationProvider.GROQ,
                             modifier = Modifier.weight(1f),
                         ) {
@@ -167,10 +167,10 @@ fun SettingsScreen(
                     label = when (settings.translationProvider) {
                         TranslationProvider.GEMINI -> if (ready) "พร้อมใช้งาน · มี Gemini key แล้ว" else "ยังไม่ได้ใส่ Gemini API key"
                         TranslationProvider.GROQ -> when {
-                            !hasGroqKey -> "ยังไม่ได้ใส่ Groq API key สำหรับ Whisper"
+                            !hasGroqKey -> "ยังไม่ได้ใส่ Groq API key สำหรับแปลภาษา (Qwen)"
                             hybridGeminiSelected && !hasGeminiKey -> "โหมด Gemini Hybrid ต้องเพิ่ม Gemini API Key"
                             hybridGeminiSelected -> "พร้อมใช้งาน · Groq Whisper + Gemini Flash"
-                            else -> "พร้อมใช้งาน · Groq Whisper + Groq Chat"
+                            else -> "พร้อมใช้งาน · ถอดเสียง + Groq Chat" + if (hasGeminiKey) " (Gemini สำรอง)" else ""
                         }
                     },
                     tone = if (ready) StatusTone.Ok else StatusTone.Warn,
@@ -335,7 +335,7 @@ fun SettingsScreen(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    GroupLabel("ถอดเสียง (Speech-to-Text)")
+                    GroupLabel("ถอดเสียงสำรอง (Groq Whisper) · ใช้เมื่อ SenseVoice ในเครื่องใช้ไม่ได้")
                     listOf(
                         Triple("whisper-large-v3-turbo", "Whisper Large V3 Turbo", "เร็ว เหมาะกับแปลสด"),
                         Triple("whisper-large-v3", "Whisper Large V3", "เน้นความแม่นยำ"),
@@ -349,10 +349,10 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(4.dp))
                     GroupLabel("แปลภาษา (Text LLM)")
                     listOf(
-                        Triple("gemini-hybrid", "Gemini แปลจากข้อความ (แนะนำ)", "ภาษาไทยลื่นสุด ใช้ประโยคก่อนหน้าเป็นบริบท ต้องมี Gemini key"),
+                        Triple("qwen/qwen3.8-27b", "Qwen 3.8 27B (แนะนำ)", "แปลผ่าน Groq เร็ว ถ้า Groq ติดโควตา/ปฏิเสธ จะสลับไปใช้ Gemini แปลแทนอัตโนมัติ"),
+                        Triple("gemini-hybrid", "Gemini แปลจากข้อความ", "ใช้ Gemini เป็นตัวแปลหลัก ต้องมี Gemini key"),
                         Triple("openai/gpt-oss-120b", "GPT-OSS 120B", "คุณภาพและเข้าใจบริบทดี"),
                         Triple("openai/gpt-oss-20b", "GPT-OSS 20B", "เร็วกว่า"),
-                        Triple("qwen/qwen3.8-27b", "Qwen 3.8 27B", "ตัวเลือกเพิ่มเติม"),
                     ).forEach { (model, title, desc) ->
                         OptionRow(
                             title = title,
@@ -361,7 +361,7 @@ fun SettingsScreen(
                         ) { viewModel.selectGroqChatModel(model) }
                     }
                     Spacer(modifier = Modifier.height(4.dp))
-                    Hint("ภาษาต้นฉบับ: ตรวจจับอัตโนมัติ (Whisper ฟังแล้วเลือกภาษาให้เอง)")
+                    Hint("ภาษาต้นฉบับ: ตั้งในส่วน \"ถอดเสียงในเครื่อง\" ด้านล่าง (Auto หรือเลือก JA/EN/ZH/KO/YUE)")
                 }
             }
             LocalAsrSection(
