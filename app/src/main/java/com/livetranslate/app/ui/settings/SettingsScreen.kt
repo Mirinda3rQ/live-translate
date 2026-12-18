@@ -92,8 +92,6 @@ fun SettingsScreen(
     var revealKey by remember { mutableStateOf(false) }
     var revealGroqKey by remember { mutableStateOf(false) }
     var advancedOpen by remember { mutableStateOf(false) }
-    var customPromptDraft by remember { mutableStateOf(settings.customPrompt) }
-    LaunchedEffect(settings.customPrompt) { customPromptDraft = settings.customPrompt }
 
     var endpointHydrated by remember { mutableStateOf(false) }
     var modelHydrated by remember { mutableStateOf(false) }
@@ -587,7 +585,7 @@ fun SettingsScreen(
                             appendLine("android=${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT}) device=${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
                             appendLine("provider=${settings.translationProvider} geminiModel=${settings.modelId} target=${settings.targetLanguageCode} audio=${settings.audioSourceMode}")
                             appendLine("groqChatModel=$groqChatModel groqSpeechModel=$groqSpeechModel")
-                            appendLine("customPromptChars=${settings.customPrompt.length}")
+                            appendLine("translationPromptChars=${settings.translationSystemPrompt.length}")
                         }
                         val report = com.livetranslate.app.util.DiagnosticsLog.buildReport(header)
                         runCatching {
