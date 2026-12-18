@@ -363,7 +363,8 @@ fun SettingsScreen(
             }
         }
 
-        if (!settings.independentAiPipelineEnabled) {\n        // ---------------------------------------------------------------- Provider & models
+        if (!settings.independentAiPipelineEnabled) {
+        // ---------------------------------------------------------------- Provider & models
         CategoryHeader("Legacy Live Mode", "การตั้งค่าโหมดเดิม · ใช้เฉพาะเมื่อปิด Independent Pipeline")
         SectionTitle("ผู้ให้บริการแปลภาษา")
         SectionCard {
