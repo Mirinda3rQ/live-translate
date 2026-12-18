@@ -36,6 +36,7 @@ import com.livetranslate.app.live.GroqCredentialException
 import com.livetranslate.app.live.GroqRefusalException
 import com.livetranslate.app.live.GroqTranslationClient
 import com.livetranslate.app.live.GroqTransientException
+import com.livetranslate.app.live.CustomAiClient
 import java.io.ByteArrayOutputStream
 import com.livetranslate.app.overlay.SubtitleOverlayController
 import com.livetranslate.app.ui.main.MainActivity
@@ -90,6 +91,7 @@ class SubtitleSessionService : Service() {
     private val translationMutex = Mutex()
     private val flashTranslationClient = GeminiFlashTranslationClient()
     private val groqTranslationClient = GroqTranslationClient()
+    private val customAiClient = CustomAiClient()
     // Open on the first failure and stay open for 2 min: for live subtitles every retry of a
     // flaky Gemini costs seconds, while Groq Chat is already fast enough on its own.
     private val geminiCircuitBreaker = com.livetranslate.app.live.ProviderCircuitBreaker(
@@ -219,24 +221,24 @@ class SubtitleSessionService : Service() {
         data: Intent?,
     ) {
         currentSettings = app.settingsRepository.settings.first()
-        val selectedGroqChatModel = if (currentSettings.translationProvider == TranslationProvider.GROQ) {
-            app.apiKeyStore.getGroqChatModel()
-        } else {
-            ""
-        }
+        val selectedGroqChatModel = if (currentSettings.translationProvider == TranslationProvider.GROQ) app.apiKeyStore.getGroqChatModel() else ""
         val needsGeminiTextKey = currentSettings.translationProvider == TranslationProvider.GROQ &&
             selectedGroqChatModel == GroqTranslationClient.HYBRID_GEMINI_MODEL
-        val hasProviderKey = when (currentSettings.translationProvider) {
-            TranslationProvider.GROQ -> app.apiKeyStore.getGroqApiKey().isNotBlank() &&
-                (!needsGeminiTextKey || app.apiKeyStore.hasApiKey())
+        val independent = currentSettings.independentAiPipelineEnabled
+        val asrProvider = currentSettings.asrProvider.uppercase()
+        val textProvider = currentSettings.textTranslationProvider.uppercase()
+        val independentKeysReady = !independent || (
+            (when (asrProvider) { "CUSTOM" -> app.apiKeyStore.hasCustomApiKey(); "GROQ" -> app.apiKeyStore.hasGroqApiKey(); else -> false }) &&
+            (when (textProvider) { "CUSTOM" -> app.apiKeyStore.hasCustomApiKey(); "GROQ" -> app.apiKeyStore.hasGroqApiKey(); "GEMINI" -> app.apiKeyStore.hasApiKey(); else -> false })
+        )
+        val hasProviderKey = independentKeysReady && if (independent) true else when (currentSettings.translationProvider) {
+            TranslationProvider.GROQ -> app.apiKeyStore.getGroqApiKey().isNotBlank() && (!needsGeminiTextKey || app.apiKeyStore.hasApiKey())
             TranslationProvider.GEMINI -> app.apiKeyStore.hasApiKey()
         }
         if (!hasProviderKey) {
-            val message = if (needsGeminiTextKey && !app.apiKeyStore.hasApiKey()) {
-                "เลือก Gemini แปลจากข้อความอยู่ · กรุณาเพิ่ม Gemini API Key ก่อนเริ่มแปล"
-            } else {
-                AppStrings.get(R.string.msg_need_api_key)
-            }
+            val message = if (independent) "กรุณาตรวจสอบ API Key ของ ASR และ Translation Provider ที่เลือก"
+            else if (needsGeminiTextKey && !app.apiKeyStore.hasApiKey()) "เลือก Gemini แปลจากข้อความอยู่ · กรุณาเพิ่ม Gemini API Key ก่อนเริ่มแปล"
+            else AppStrings.get(R.string.msg_need_api_key)
             SessionBus.setStatus(SessionBus.Status.Error, message)
             stopSelf()
             return
@@ -423,7 +425,9 @@ class SubtitleSessionService : Service() {
             yield()
             currentCoroutineContext().ensureActive()
             // Select credentials for the chosen provider.
-            val key = if (currentSettings.translationProvider != TranslationProvider.GEMINI) {
+            val key = if (currentSettings.independentAiPipelineEnabled) {
+                if (currentSettings.asrProvider.equals("CUSTOM", true)) app.apiKeyStore.getCustomApiKey() else app.apiKeyStore.getGroqApiKey()
+            } else if (currentSettings.translationProvider != TranslationProvider.GEMINI) {
                 app.apiKeyStore.getGroqApiKey()
             } else app.apiKeyStore.nextRotatedKey()
             if (key.isBlank()) {
@@ -431,7 +435,7 @@ class SubtitleSessionService : Service() {
                 stopEverything(AppStrings.get(R.string.msg_need_api_key), error = true)
                 return
             }
-            if (currentSettings.translationProvider != TranslationProvider.GEMINI) {
+            if (currentSettings.independentAiPipelineEnabled || currentSettings.translationProvider != TranslationProvider.GEMINI) {
                 startFlashAudioCapture(key)
                 SessionBus.setStatus(
                     SessionBus.Status.Running,
