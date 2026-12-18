@@ -108,8 +108,9 @@ class CustomAiClient {
                 .put("messages", JSONArray().put(
                     JSONObject().put("role", "user").put("content", "Reply with OK only."),
                 ))
-                .put("temperature", 0.0)
-                .put("max_tokens", 16)
+                .put("temperature", 1.0)
+                .put("top_p", 0.95)
+                .put("max_tokens", 4096)
                 .put("stream", false)
                 .toString().toRequestBody(JSON_MEDIA_TYPE)
             val request = Request.Builder()
