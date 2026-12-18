@@ -64,8 +64,8 @@ data class UserSettings(
         const val OVERLAY_Y = -1
         const val OVERLAY_WIDTH_DP = 360
         const val OVERLAY_HEIGHT_DP = 120
-        const val ASR_PROVIDER = "GROQ"
-        const val TEXT_TRANSLATION_PROVIDER = "GROQ"
+        const val ASR_PROVIDER = "GEMINI"
+        const val TEXT_TRANSLATION_PROVIDER = "GEMINI"
         const val CUSTOM_BASE_URL = "https://api.openai.com/v1"
         const val CUSTOM_ASR_MODEL = "whisper-1"
         const val CUSTOM_TRANSLATION_MODEL = "gpt-4o-mini"
