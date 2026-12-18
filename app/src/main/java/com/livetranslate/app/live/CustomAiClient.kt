@@ -101,24 +101,31 @@ class CustomAiClient {
     ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             require(apiKey.isNotBlank()) { "กรุณาใส่ Custom AI API Key" }
+            require(model.isNotBlank()) { "กรุณาระบุ Translation Model" }
+            val requestUrl = buildUrl(baseUrl, endpointPath)
             val body = JSONObject()
-                .put("model", model)
+                .put("model", model.trim())
                 .put("messages", JSONArray().put(
                     JSONObject().put("role", "user").put("content", "Reply with OK only."),
                 ))
-                .put("max_tokens", 8)
+                .put("temperature", 0.0)
+                .put("max_tokens", 16)
+                .put("stream", false)
                 .toString().toRequestBody(JSON_MEDIA_TYPE)
             val request = Request.Builder()
-                .url(buildUrl(baseUrl, endpointPath))
+                .url(requestUrl)
                 .header("Authorization", "Bearer $apiKey")
+                .header("Accept", "application/json")
                 .header("Content-Type", "application/json")
                 .post(body)
                 .build()
-            execute(request) { json ->
-                JSONObject(json).optJSONArray("choices")
+            val answer = execute(request) { json ->
+                val root = JSONObject(json)
+                root.optJSONArray("choices")
                     ?.optJSONObject(0)?.optJSONObject("message")
                     ?.optString("content")?.trim().orEmpty()
-            }.ifBlank { "เชื่อมต่อสำเร็จ" }
+            }
+            "HTTP 200 · Model: ${model.trim()} · ${answer.ifBlank { "API ตอบกลับสำเร็จ" }}"
         }
     }
 
@@ -127,10 +134,26 @@ class CustomAiClient {
             val body = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
                 val detail = runCatching {
-                    val error = JSONObject(body).opt("error")
-                    if (error is JSONObject) error.optString("message") else error?.toString().orEmpty()
+                    val root = JSONObject(body)
+                    val error = root.opt("error")
+                    when (error) {
+                        is JSONObject -> listOf(
+                            error.optString("message"),
+                            error.optString("detail"),
+                            error.optString("type"),
+                        ).firstOrNull { it.isNotBlank() }.orEmpty()
+                        null -> listOf(
+                            root.optString("detail"),
+                            root.optString("message"),
+                            root.optString("title"),
+                        ).firstOrNull { it.isNotBlank() }.orEmpty()
+                        else -> error.toString()
+                    }
                 }.getOrNull().orEmpty()
-                throw IOException(detail.ifBlank { "Custom AI request failed (HTTP ${response.code})" })
+                val safeBody = body.replace(Regex("(?i)(Bearer\\s+)[^\\s\\\"]+"), "$1[REDACTED]")
+                    .replace(Regex("\\s+"), " ").take(700)
+                val message = detail.ifBlank { safeBody }.ifBlank { response.message }
+                throw IOException("HTTP ${response.code}: $message")
             }
             return parse(body)
         }
