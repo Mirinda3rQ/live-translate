@@ -24,6 +24,7 @@ data class UserSettings(
     val geminiFlashSourceLanguage: String = Defaults.GEMINI_FLASH_SOURCE_LANGUAGE,
     val geminiFlashSystemInstructions: String = Defaults.GEMINI_FLASH_SYSTEM_INSTRUCTIONS,
     val customPrompt: String = Defaults.CUSTOM_PROMPT,
+    val independentAiPipelineEnabled: Boolean = false,
     val asrProvider: String = Defaults.ASR_PROVIDER,
     val textTranslationProvider: String = Defaults.TEXT_TRANSLATION_PROVIDER,
     val customBaseUrl: String = Defaults.CUSTOM_BASE_URL,
