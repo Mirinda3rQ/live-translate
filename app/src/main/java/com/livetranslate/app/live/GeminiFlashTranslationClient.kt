@@ -130,6 +130,52 @@ class GeminiFlashTranslationClient {
         }
     }
 
+    /** Transcribe captured media audio with Gemini without translating it. */
+    suspend fun transcribeAudio(
+        pcm16kMono: ByteArray,
+        apiKey: String,
+        systemInstructions: String,
+    ): String = withContext(Dispatchers.IO) {
+        require(pcm16kMono.size >= 16_000) { "Not enough media audio" }
+        require(apiKey.isNotBlank()) { "Missing Gemini API key" }
+        val wav = pcm16kToWav(pcm16kMono, 16_000)
+        val parts = org.json.JSONArray()
+            .put(JSONObject().put("text", systemInstructions.ifBlank {
+                "Transcribe the speech verbatim in its original language. Return only the transcript."
+            }))
+            .put(JSONObject().put("inlineData", JSONObject()
+                .put("mimeType", "audio/wav")
+                .put("data", android.util.Base64.encodeToString(wav, android.util.Base64.NO_WRAP))))
+        val body = JSONObject()
+            .put("contents", org.json.JSONArray().put(JSONObject().put("parts", parts)))
+            .put("generationConfig", JSONObject().put("temperature", 0))
+            .toString().toRequestBody(JSON_MEDIA_TYPE)
+        val request = Request.Builder().url(ENDPOINT)
+            .header("x-goog-api-key", apiKey)
+            .header("Content-Type", "application/json")
+            .post(body).build()
+        httpClient.newCall(request).execute().use { response ->
+            val responseText = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                val detail = runCatching {
+                    JSONObject(responseText).optJSONObject("error")?.optString("message")
+                }.getOrNull().orEmpty()
+                throw IllegalStateException(detail.ifBlank {
+                    "Gemini transcription failed (HTTP " + response.code + ")"
+                })
+            }
+            val root = JSONObject(responseText)
+            val outputParts = root.optJSONArray("candidates")
+                ?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
+                ?: throw IllegalStateException("Gemini returned no transcript" + emptyReason(root))
+            buildString {
+                for (i in 0 until outputParts.length()) {
+                    append(outputParts.optJSONObject(i)?.optString("text").orEmpty())
+                }
+            }.trim()
+        }
+    }
+
     /** Translate captured playback audio directly into Thai subtitle text. */
     suspend fun translateAudioToThai(
         pcm16kMono: ByteArray,
