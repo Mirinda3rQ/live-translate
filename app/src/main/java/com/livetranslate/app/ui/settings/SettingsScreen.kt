@@ -101,7 +101,15 @@ fun SettingsScreen(
     var translationPromptField by remember { mutableStateOf(settings.translationSystemPrompt) }
     var memoryFieldsDirty by remember { mutableStateOf(false) }
     LaunchedEffect(settings.asrSystemMemory, settings.asrSystemPrompt, settings.translationSystemMemory, settings.translationSystemPrompt) {
-        if (!memoryFieldsDirty) {
+        val storedMatchesEditor =
+            settings.asrSystemMemory == asrMemoryField &&
+            settings.asrSystemPrompt == asrPromptField &&
+            settings.translationSystemMemory == translationMemoryField &&
+            settings.translationSystemPrompt == translationPromptField
+        if (memoryFieldsDirty) {
+            // Keep the editor state until DataStore confirms the exact values (including empty strings).
+            if (storedMatchesEditor) memoryFieldsDirty = false
+        } else {
             asrMemoryField = settings.asrSystemMemory
             asrPromptField = settings.asrSystemPrompt
             translationMemoryField = settings.translationSystemMemory
@@ -532,7 +540,22 @@ fun SettingsScreen(
                     OutlinedTextField(value = settings.customBaseUrl, onValueChange = { v -> viewModel.update { it.copy(customBaseUrl = v) } }, modifier = Modifier.fillMaxWidth(), label = { androidx.compose.material3.Text("Base URL") }, singleLine = true, shape = RoundedCornerShape(16.dp), colors = fieldColors)
                     OutlinedTextField(value = customApiKey, onValueChange = viewModel::updateCustomApiKey, modifier = Modifier.fillMaxWidth(), label = { androidx.compose.material3.Text("Custom AI API Key") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii), shape = RoundedCornerShape(16.dp), colors = fieldColors)
                     OutlinedTextField(value = settings.customAsrModel, onValueChange = { v -> viewModel.update { it.copy(customAsrModel = v) } }, modifier = Modifier.fillMaxWidth(), label = { androidx.compose.material3.Text("ASR Model") }, singleLine = true, shape = RoundedCornerShape(16.dp), colors = fieldColors)
-                    OutlinedTextField(value = settings.customTranscriptionPath, onValueChange = { v -> viewModel.update { it.copy(customTranscriptionPath = v) } }, modifier = Modifier.fillMaxWidth(), label = { androidx.compose.material3.Text("ASR Endpoint Path") }, singleLine = true, shape = RoundedCornerShape(16.dp), colors = fieldColors)
+                    GroupLabel("ASR Endpoint Format")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ChoiceTile(
+                            "Base URL มี /v1",
+                            "/audio/transcriptions",
+                            settings.customTranscriptionPath == "/audio/transcriptions",
+                            Modifier.weight(1f),
+                        ) { viewModel.update { it.copy(customTranscriptionPath = "/audio/transcriptions") } }
+                        ChoiceTile(
+                            "Base URL ไม่มี /v1",
+                            "/v1/audio/transcriptions",
+                            settings.customTranscriptionPath == "/v1/audio/transcriptions",
+                            Modifier.weight(1f),
+                        ) { viewModel.update { it.copy(customTranscriptionPath = "/v1/audio/transcriptions") } }
+                    }
+                    Hint("เลือกให้ตรงกับ Base URL เพื่อไม่ให้เกิด /v1 ซ้ำหรือขาดหาย")
                     OutlinedTextField(value = settings.customTranslationModel, onValueChange = { v -> viewModel.update { it.copy(customTranslationModel = v) } }, modifier = Modifier.fillMaxWidth(), label = { androidx.compose.material3.Text("Translation Model") }, singleLine = true, shape = RoundedCornerShape(16.dp), colors = fieldColors)
                     OutlinedTextField(value = settings.customChatPath, onValueChange = { v -> viewModel.update { it.copy(customChatPath = v) } }, modifier = Modifier.fillMaxWidth(), label = { androidx.compose.material3.Text("Chat Endpoint Path") }, singleLine = true, shape = RoundedCornerShape(16.dp), colors = fieldColors)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -549,8 +572,32 @@ fun SettingsScreen(
                     GroupLabel("Translation System Prompt")
                     OutlinedTextField(value = translationPromptField, onValueChange = { v -> translationPromptField = v; memoryFieldsDirty = true }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 8, label = { androidx.compose.material3.Text("System Prompt · Translation") }, shape = RoundedCornerShape(16.dp), colors = fieldColors)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { viewModel.update { it.copy(asrSystemMemory = asrMemoryField, asrSystemPrompt = asrPromptField, translationSystemMemory = translationMemoryField, translationSystemPrompt = translationPromptField) }; memoryFieldsDirty = false }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColorsPrimary()) { Text("บันทึก Memory / Prompt") }
-                        TextButton(text = "ล้างทั้งหมด", onClick = { asrMemoryField = ""; asrPromptField = ""; translationMemoryField = ""; translationPromptField = ""; memoryFieldsDirty = false; viewModel.update { it.copy(asrSystemMemory = "", asrSystemPrompt = "", translationSystemMemory = "", translationSystemPrompt = "") } })
+                        Button(onClick = {
+                            memoryFieldsDirty = true
+                            viewModel.update {
+                                it.copy(
+                                    asrSystemMemory = asrMemoryField,
+                                    asrSystemPrompt = asrPromptField,
+                                    translationSystemMemory = translationMemoryField,
+                                    translationSystemPrompt = translationPromptField,
+                                )
+                            }
+                        }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColorsPrimary()) { Text("บันทึก Memory / Prompt") }
+                        TextButton(text = "ล้างทั้งหมด", onClick = {
+                            asrMemoryField = ""
+                            asrPromptField = ""
+                            translationMemoryField = ""
+                            translationPromptField = ""
+                            memoryFieldsDirty = true
+                            viewModel.update {
+                                it.copy(
+                                    asrSystemMemory = "",
+                                    asrSystemPrompt = "",
+                                    translationSystemMemory = "",
+                                    translationSystemPrompt = "",
+                                )
+                            }
+                        })
                     }
                     TextButton(text = "รีเซ็ต Prompt แปลเป็นค่าเริ่มต้น", onClick = { translationPromptField = UserSettings.Defaults.DEFAULT_SYSTEM_PROMPT; memoryFieldsDirty = true })
                     Hint("System Memory และ Prompt จะถูกบันทึกใน DataStore และส่งไปยังขั้นตอนที่เลือกจริง ส่วน API Key จัดเก็บใน EncryptedSharedPreferences")
