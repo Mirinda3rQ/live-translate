@@ -41,6 +41,7 @@ class GroqTranslationClient {
         pcm16kMono: ByteArray,
         apiKey: String,
         speechModel: String = "whisper-large-v3-turbo",
+        prompt: String = "",
     ): String = withContext(Dispatchers.IO) {
         require(apiKey.isNotBlank()) { "Missing Groq API key" }
         require(pcm16kMono.size >= 16_000) { "Not enough audio for transcription" }
@@ -55,6 +56,7 @@ class GroqTranslationClient {
             .addFormDataPart("model", speechModel)
             .addFormDataPart("response_format", "verbose_json")
             .addFormDataPart("temperature", "0")
+            .apply { if (prompt.isNotBlank()) addFormDataPart("prompt", prompt) }
             .addFormDataPart("file", "audio.wav", audioBody)
             .build()
         val transcriptionRequest = Request.Builder()
