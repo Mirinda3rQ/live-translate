@@ -137,6 +137,6 @@ class UserSettingsRepository(private val context: Context) {
         asrSystemMemory = this[Keys.asrSystemMemory] ?: "",
         asrSystemPrompt = this[Keys.asrSystemPrompt] ?: "",
         translationSystemMemory = this[Keys.translationSystemMemory] ?: "",
-        translationSystemPrompt = this[Keys.translationSystemPrompt] ?: "",
+        translationSystemPrompt = this[Keys.translationSystemPrompt] ?: (this[Keys.customPrompt] ?: ""),
     )
 }
