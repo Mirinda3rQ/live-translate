@@ -442,7 +442,7 @@ class SubtitleSessionService : Service() {
             if (currentSettings.independentAiPipelineEnabled || currentSettings.translationProvider != TranslationProvider.GEMINI) {
                 startFlashAudioCapture(key)
                 val statusMessage = if (currentSettings.independentAiPipelineEnabled) {
-                    "${currentSettings.asrProvider} กำลังถอดเสียง · ${currentSettings.textTranslationProvider} กำลังแปลภาษาไทย"
+                    "${providerDisplayName(currentSettings.asrProvider)} กำลังถอดเสียง · ${providerDisplayName(currentSettings.textTranslationProvider)} กำลังแปลภาษาไทย"
                 } else {
                     "Groq กำลังแปลเสียงเป็นภาษาไทย"
                 }
@@ -701,6 +701,13 @@ class SubtitleSessionService : Service() {
             Log.e(TAG, "Flash audio capture failed", e)
             stopEverything(e.message ?: AppStrings.get(R.string.error_capture_start_failed), error = true)
         }
+    }
+
+    private fun providerDisplayName(provider: String): String = when (provider.uppercase()) {
+        "GEMINI" -> "Gemini"
+        "CUSTOM" -> "Custom AI"
+        "GROQ" -> "Groq"
+        else -> provider
     }
 
     /** Process one audio chunk with independently selected ASR and text translation providers. */
@@ -1337,13 +1344,13 @@ class SubtitleSessionService : Service() {
             } else if (groqPipeline) app.apiKeyStore.getGroqApiKey() else app.apiKeyStore.nextRotatedKey()
             if (key.isBlank()) {
                 stopEverything(AppStrings.get(R.string.msg_need_api_key), error = true)
-                return
+                return@launch
             }
             if (independent || groqPipeline || currentSettings.geminiFlashTestMode) {
                 startFlashAudioCapture(key)
                 if (!stopping) {
                     val statusMessage = if (independent) {
-                        "${currentSettings.asrProvider} กำลังถอดเสียง · ${currentSettings.textTranslationProvider} กำลังแปลภาษาไทย"
+                        "${providerDisplayName(currentSettings.asrProvider)} กำลังถอดเสียง · ${providerDisplayName(currentSettings.textTranslationProvider)} กำลังแปลภาษาไทย"
                     } else if (groqPipeline) {
                         "Groq กำลังแปลเสียงเป็นภาษาไทย"
                     } else {
