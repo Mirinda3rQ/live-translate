@@ -494,7 +494,9 @@ class SubtitleSessionService : Service() {
                 translationMutex.withLock {
                     if (!stopping) {
                         try {
-                            val translated = if (currentSettings.translationProvider != TranslationProvider.GEMINI) {
+                            val translated = if (currentSettings.independentAiPipelineEnabled) {
+                                translateIndependentPcm(pcm, app)
+                            } else if (currentSettings.translationProvider != TranslationProvider.GEMINI) {
                                 val geminiKey = app.apiKeyStore.nextRotatedKey()
                                 val nowMs = android.os.SystemClock.elapsedRealtime()
                                 val translateWithGemini = suspend {
@@ -695,6 +697,57 @@ class SubtitleSessionService : Service() {
         }
     }
 
+    /** Process one audio chunk with independently selected ASR and text translation providers. */
+    private suspend fun translateIndependentPcm(pcm: ByteArray, app: LiveTranslateApp): String {
+        val asr = currentSettings.asrProvider.uppercase()
+        val translator = currentSettings.textTranslationProvider.uppercase()
+        val transcript = when (asr) {
+            "CUSTOM" -> customAiClient.transcribe(
+                pcm16kMono = pcm, baseUrl = currentSettings.customBaseUrl,
+                endpointPath = currentSettings.customTranscriptionPath,
+                apiKey = app.apiKeyStore.getCustomApiKey(), model = currentSettings.customAsrModel,
+                systemMemory = currentSettings.asrSystemMemory, systemPrompt = currentSettings.asrSystemPrompt,
+            )
+            "GROQ" -> groqTranslationClient.transcribePcm(
+                pcm16kMono = pcm, apiKey = app.apiKeyStore.getGroqApiKey(),
+                speechModel = app.apiKeyStore.getGroqSpeechModel(),
+            )
+            else -> throw IllegalStateException("ASR Provider ไม่รองรับ: " + asr)
+        }.trim()
+        if (transcript.isBlank()) return ""
+        appendTranscript(accumulatedInput, transcript)
+        appendFull(fullInput, transcript)
+        val context = recentTranscripts.toList().mapIndexed { index, source ->
+            val thai = recentTranslations.getOrNull(index).orEmpty()
+            if (thai.isBlank()) source else source + " => " + thai
+        }
+        val translationInstructions = listOf(currentSettings.translationSystemMemory, currentSettings.translationSystemPrompt)
+            .filter(String::isNotBlank).joinToString("\n\n").ifBlank { currentSettings.effectiveCustomPrompt }
+        val translated = when (translator) {
+            "CUSTOM" -> customAiClient.translate(
+                transcript = transcript, baseUrl = currentSettings.customBaseUrl,
+                endpointPath = currentSettings.customChatPath, apiKey = app.apiKeyStore.getCustomApiKey(),
+                model = currentSettings.customTranslationModel,
+                systemMemory = currentSettings.translationSystemMemory,
+                systemPrompt = currentSettings.translationSystemPrompt, previousLines = context,
+            )
+            "GROQ" -> groqTranslationClient.translateTranscriptToThai(
+                transcript = transcript, apiKey = app.apiKeyStore.getGroqApiKey(),
+                chatModel = app.apiKeyStore.getGroqChatModel(), previousLines = context,
+                systemPrompt = translationInstructions,
+            )
+            "GEMINI" -> flashTranslationClient.translateTranscriptToThai(
+                transcript, context, app.apiKeyStore.getApiKey(), translationInstructions,
+            )
+            else -> throw IllegalStateException("Translation Provider ไม่รองรับ: " + translator)
+        }
+        recentTranscripts.addLast(transcript)
+        recentTranslations.addLast(translated)
+        while (recentTranscripts.size > HYBRID_CONTEXT_LINES) recentTranscripts.removeFirst()
+        while (recentTranslations.size > HYBRID_CONTEXT_LINES) recentTranslations.removeFirst()
+        publishCaptionUpdate(inputChanged = true, outputChanged = false)
+        return translated
+    }
     /**
      * Hybrid mode: Groq Whisper transcribes each media chunk, then text translation
      * follows the configured provider priority. GLM uses Gemini Flash as the first
