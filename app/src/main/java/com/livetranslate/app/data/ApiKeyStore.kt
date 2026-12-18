@@ -50,6 +50,15 @@ class ApiKeyStore(context: Context) {
 
     fun hasGroqApiKey(): Boolean = getGroqApiKeys().isNotEmpty()
 
+    /** Custom OpenAI-compatible provider credential; stored in encrypted preferences. */
+    fun getCustomApiKey(): String = prefs.getString(KEY_CUSTOM_API, "").orEmpty().trim()
+
+    fun setCustomApiKey(value: String) {
+        prefs.edit().putString(KEY_CUSTOM_API, value.trim()).apply()
+    }
+
+    fun hasCustomApiKey(): Boolean = getCustomApiKey().isNotBlank()
+
     /** Returns the next configured Groq key in round-robin order. */
     fun nextGroqApiKey(): String {
         val keys = getGroqApiKeys()
@@ -173,6 +182,7 @@ class ApiKeyStore(context: Context) {
         private const val KEY_API = "api_key"
         private const val KEY_API_LIST = "api_key_list"
         private const val KEY_GROQ_API = "groq_api_key"
+        private const val KEY_CUSTOM_API = "custom_api_key"
         private const val KEY_GROQ_API_LIST = "groq_api_key_list"
         private const val KEY_GROQ_CHAT_MODEL = "groq_chat_model"
         private const val KEY_GROQ_SPEECH_MODEL = "groq_speech_model"
