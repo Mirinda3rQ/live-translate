@@ -317,7 +317,7 @@ class GeminiFlashTranslationClient {
          * Live subtitle text translation must fail fast: a Gemini call that hangs for 30 s
          * stalls every chunk queued behind it. On timeout the caller falls back to Groq Chat.
          */
-        const val TEXT_CALL_TIMEOUT_MS = 3_500L
+        const val TEXT_CALL_TIMEOUT_MS = 20_000L
         val textHttpClient: OkHttpClient = httpClient.newBuilder()
             .connectTimeout(2, TimeUnit.SECONDS)
             .readTimeout(TEXT_CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
