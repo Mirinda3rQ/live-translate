@@ -463,7 +463,7 @@ class SubtitleSessionService : Service() {
                     // instead of staying silent so same-language audio still
                     // produces captions (e.g. Chinese video → Chinese subtitles).
                     echoTargetLanguage = true,
-                    customPrompt = currentSettings.customPrompt,
+                    customPrompt = currentSettings.effectiveTranslationPrompt,
                 ),
             )
     }
@@ -502,7 +502,7 @@ class SubtitleSessionService : Service() {
                                 val translateWithGemini = suspend {
                                     flashTranslationClient.translateAudioToThai(
                                         pcm16kMono = pcm,
-                                        systemInstructions = currentSettings.effectiveCustomPrompt,
+                                        systemInstructions = currentSettings.effectiveTranslationPrompt,
                                         apiKey = geminiKey,
                                     )
                                 }
@@ -535,7 +535,7 @@ class SubtitleSessionService : Service() {
                                                     groqKey = groqKey,
                                                     geminiKey = geminiKey,
                                                     speechModel = app.apiKeyStore.getGroqSpeechModel(),
-                                                    systemPrompt = currentSettings.effectiveCustomPrompt,
+                                                    systemPrompt = currentSettings.effectiveTranslationPrompt,
                                                     useGeminiText = useHybrid,
                                                     groqChatModel = groqChatModel,
                                                 )
@@ -617,7 +617,7 @@ class SubtitleSessionService : Service() {
                             } else {
                                 flashTranslationClient.translateAudioToThai(
                                     pcm16kMono = pcm,
-                                    systemInstructions = currentSettings.effectiveCustomPrompt,
+                                    systemInstructions = currentSettings.effectiveTranslationPrompt,
                                     apiKey = apiKey,
                                 )
                             }
@@ -722,7 +722,7 @@ class SubtitleSessionService : Service() {
             if (thai.isBlank()) source else source + " => " + thai
         }
         val translationInstructions = listOf(currentSettings.translationSystemMemory, currentSettings.translationSystemPrompt)
-            .filter(String::isNotBlank).joinToString("\n\n").ifBlank { currentSettings.effectiveCustomPrompt }
+            .filter(String::isNotBlank).joinToString("\n\n").ifBlank { currentSettings.effectiveTranslationPrompt }
         val translated = when (translator) {
             "CUSTOM" -> customAiClient.translate(
                 transcript = transcript, baseUrl = currentSettings.customBaseUrl,
@@ -906,7 +906,7 @@ class SubtitleSessionService : Service() {
                             try {
                                 val translated = flashTranslationClient.translateJapaneseToThai(
                                     transcript = text,
-                                    systemInstructions = currentSettings.effectiveCustomPrompt,
+                                    systemInstructions = currentSettings.effectiveTranslationPrompt,
                                     apiKey = apiKey,
                                 )
                                 if (stopping) return@withLock
@@ -1054,7 +1054,7 @@ class SubtitleSessionService : Service() {
                     ),
                     echoTargetLanguage = true,
                     resumptionHandle = handle,
-                    customPrompt = currentSettings.customPrompt,
+                    customPrompt = currentSettings.effectiveTranslationPrompt,
                 ),
             )
         }
@@ -1344,7 +1344,7 @@ class SubtitleSessionService : Service() {
                             currentSettings.targetLanguageCode,
                         ),
                         echoTargetLanguage = true,
-                        customPrompt = currentSettings.customPrompt,
+                        customPrompt = currentSettings.effectiveTranslationPrompt,
                     ),
                 )
                 // Safety net: never leave auto-reconnect suppressed if setup never completes.
