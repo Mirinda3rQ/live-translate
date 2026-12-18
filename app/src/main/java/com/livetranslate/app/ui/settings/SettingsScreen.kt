@@ -504,6 +504,7 @@ fun SettingsScreen(
                     GroupLabel("ASR · Speech to Text")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ChoiceTile("Groq Whisper", "ถอดเสียงด้วย Groq", settings.asrProvider.equals("GROQ", true), Modifier.weight(1f)) { viewModel.update { it.copy(asrProvider = "GROQ") } }
+                        ChoiceTile("Gemini", "ถอดเสียงด้วย Gemini", settings.asrProvider.equals("GEMINI", true), Modifier.weight(1f)) { viewModel.update { it.copy(asrProvider = "GEMINI") } }
                         ChoiceTile("Custom AI", "ใช้ API ของคุณ", settings.asrProvider.equals("CUSTOM", true), Modifier.weight(1f)) { viewModel.update { it.copy(asrProvider = "CUSTOM") } }
                     }
                     GroupLabel("Translation · Text to Thai")
