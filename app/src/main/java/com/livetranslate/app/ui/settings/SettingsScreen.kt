@@ -151,8 +151,170 @@ fun SettingsScreen(
             subtitle = stringResource(R.string.settings_subtitle),
         )
 
-        // ---------------------------------------------------------------- Provider & models
-        CategoryHeader("AI Provider & Models", "เลือกผู้ให้บริการและรูปแบบการประมวลผลเสียง")
+        // ---------------------------------------------------------------- Independent AI pipeline
+        CategoryHeader("Independent AI Pipeline", "ตั้งค่า ASR และ Translation แยกกันโดยอิสระ · โหมดนี้ไม่ใช้ Gemini Live")
+
+        SectionTitle("โหมดการทำงาน")
+        SectionCard {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SettingSwitchRow(
+                    title = "เปิดใช้โหมดแยก ASR / Translation",
+                    summary = "เมื่อเปิดแล้ว ระบบจะใช้ผู้ให้บริการในส่วนด้านล่างแทน Legacy Live Mode",
+                    checked = settings.independentAiPipelineEnabled,
+                    onCheckedChange = { enabled -> viewModel.update { it.copy(independentAiPipelineEnabled = enabled) } },
+                )
+                if (!settings.independentAiPipelineEnabled) {
+                    Hint("ปิดอยู่: แอปใช้ Pipeline เดิมตามผู้ให้บริการหลักด้านบน")
+                }
+            }
+        }
+
+        if (settings.independentAiPipelineEnabled) {
+            SectionTitle("1. Speech-to-Text · ASR")
+            SectionCard {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Hint("เลือกเฉพาะโมเดลที่ใช้ฟังเสียงและถอดเป็นข้อความ")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ChoiceTile("Gemini", "ถอดเสียงด้วย Gemini", settings.asrProvider.equals("GEMINI", true), Modifier.weight(1f)) { viewModel.update { it.copy(asrProvider = "GEMINI") } }
+                        ChoiceTile("Custom AI", "ใช้ ASR API ของคุณ", settings.asrProvider.equals("CUSTOM", true), Modifier.weight(1f)) { viewModel.update { it.copy(asrProvider = "CUSTOM") } }
+                        ChoiceTile("Groq", "Whisper ASR", settings.asrProvider.equals("GROQ", true), Modifier.weight(1f)) { viewModel.update { it.copy(asrProvider = "GROQ") } }
+                    }
+                    if (settings.asrProvider.equals("GROQ", true)) {
+                        GroupLabel("Whisper Model")
+                        OptionRow("Whisper Large V3 Turbo", "เน้นความเร็ว", groqSpeechModel == "whisper-large-v3-turbo") { viewModel.selectGroqSpeechModel("whisper-large-v3-turbo") }
+                        OptionRow("Whisper Large V3", "เน้นความแม่นยำ", groqSpeechModel == "whisper-large-v3") { viewModel.selectGroqSpeechModel("whisper-large-v3") }
+                    }
+                }
+            }
+
+            SectionTitle("2. Translation · Text LLM")
+            SectionCard {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Hint("เลือกโมเดลที่รับข้อความจาก ASR แล้วแปลเป็นภาษาเป้าหมาย")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ChoiceTile("Custom AI", "OpenAI-compatible API", settings.textTranslationProvider.equals("CUSTOM", true), Modifier.weight(1f)) { viewModel.update { it.copy(textTranslationProvider = "CUSTOM") } }
+                        ChoiceTile("Gemini", "Gemini Flash", settings.textTranslationProvider.equals("GEMINI", true), Modifier.weight(1f)) { viewModel.update { it.copy(textTranslationProvider = "GEMINI") } }
+                        ChoiceTile("Groq", "Groq Chat", settings.textTranslationProvider.equals("GROQ", true), Modifier.weight(1f)) { viewModel.update { it.copy(textTranslationProvider = "GROQ") } }
+                    }
+                    if (settings.textTranslationProvider.equals("GROQ", true)) {
+                        GroupLabel("Translation Model")
+                        listOf(
+                            Triple("openai/gpt-oss-120b", "GPT-OSS 120B", "คุณภาพและเข้าใจบริบทดี"),
+                            Triple("openai/gpt-oss-20b", "GPT-OSS 20B", "ตอบสนองเร็วกว่า"),
+                            Triple("qwen/qwen3.8-27b", "Qwen 3.8 27B", "ตัวเลือกเพิ่มเติม"),
+                        ).forEach { (model, title, desc) ->
+                            OptionRow(title, desc, groqChatModel == model) { viewModel.selectGroqChatModel(model) }
+                        }
+                    }
+                }
+            }
+
+            if (settings.asrProvider.equals("CUSTOM", true) || settings.textTranslationProvider.equals("CUSTOM", true)) {
+                SectionTitle("3. Custom AI · API Connection")
+                SectionCard {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Hint("ใช้ Base URL และ API Key ชุดเดียวกัน โดยกำหนด Model และ Endpoint แยกตามงาน")
+                        OutlinedTextField(value = settings.customBaseUrl, onValueChange = { v -> viewModel.update { it.copy(customBaseUrl = v) } }, modifier = Modifier.fillMaxWidth(), label = { androidx.compose.material3.Text("Base URL") }, singleLine = true, shape = RoundedCornerShape(16.dp), colors = fieldColors)
+                        OutlinedTextField(value = customApiKey, onValueChange = viewModel::updateCustomApiKey, modifier = Modifier.fillMaxWidth(), label = { androidx.compose.material3.Text("API Key") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii), shape = RoundedCornerShape(16.dp), colors = fieldColors)
+                        if (settings.asrProvider.equals("CUSTOM", true)) {
+                            if (settings.customBaseUrl.contains("integrate.api.nvidia.com", ignoreCase = true)) {
+                                Hint("NVIDIA endpoint นี้รองรับ Chat Completions สำหรับแปลข้อความ ไม่ใช่ Audio Transcriptions · ให้เลือก Gemini ในส่วน ASR และเลือก Custom AI ในส่วน Translation เพื่อป้องกัน HTTP 404")
+                            }
+                            GroupLabel("ASR")
+                            OutlinedTextField(value = settings.customAsrModel, onValueChange = { v -> viewModel.update { it.copy(customAsrModel = v) } }, modifier = Modifier.fillMaxWidth(), label = { androidx.compose.material3.Text("ASR Model") }, singleLine = true, shape = RoundedCornerShape(16.dp), colors = fieldColors)
+                            GroupLabel("Transcription Endpoint")
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                ChoiceTile("Base URL มี /v1", "/audio/transcriptions", settings.customTranscriptionPath == "/audio/transcriptions", Modifier.weight(1f)) { viewModel.update { it.copy(customTranscriptionPath = "/audio/transcriptions") } }
+                                ChoiceTile("Base URL ไม่มี /v1", "/v1/audio/transcriptions", settings.customTranscriptionPath == "/v1/audio/transcriptions", Modifier.weight(1f)) { viewModel.update { it.copy(customTranscriptionPath = "/v1/audio/transcriptions") } }
+                            }
+                        }
+                        if (settings.textTranslationProvider.equals("CUSTOM", true)) {
+                            GroupLabel("Translation")
+                            OutlinedTextField(value = settings.customTranslationModel, onValueChange = { v -> viewModel.update { it.copy(customTranslationModel = v) } }, modifier = Modifier.fillMaxWidth(), label = { androidx.compose.material3.Text("Translation Model") }, singleLine = true, shape = RoundedCornerShape(16.dp), colors = fieldColors)
+                            OutlinedTextField(value = settings.customChatPath, onValueChange = { v -> viewModel.update { it.copy(customChatPath = v) } }, modifier = Modifier.fillMaxWidth(), label = { androidx.compose.material3.Text("Chat Completion Endpoint") }, singleLine = true, shape = RoundedCornerShape(16.dp), colors = fieldColors)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = viewModel::saveCustomApiKey, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColorsPrimary()) { Text("บันทึก API Key") }
+                            Button(onClick = {
+                                viewModel.saveCustomApiKey()
+                                viewModel.testCustomAiConnection(settings.customBaseUrl, settings.customChatPath, settings.customTranslationModel)
+                            }, modifier = Modifier.weight(1f), enabled = !testing, colors = ButtonDefaults.buttonColorsPrimary()) { Text(if (testing) "กำลังทดสอบ..." else "ทดสอบ API") }
+                        }
+                        if (!testResult.isNullOrBlank()) Hint(testResult.orEmpty())
+                    }
+                }
+            }
+
+            SectionTitle("4. ASR System Memory")
+            SectionCard {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Hint("บริบทหรือข้อมูลที่ช่วยให้ระบบถอดเสียงได้ตรงกับเนื้อหา")
+                    OutlinedTextField(value = asrMemoryField, onValueChange = { v -> asrMemoryField = v; memoryFieldsDirty = true }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 8, label = { androidx.compose.material3.Text("ASR Memory") }, shape = RoundedCornerShape(16.dp), colors = fieldColors)
+                }
+            }
+
+            SectionTitle("5. ASR System Prompt")
+            SectionCard {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Hint("คำสั่งเฉพาะสำหรับขั้นตอนถอดเสียง ไม่ปะปนกับคำสั่งแปลภาษา")
+                    OutlinedTextField(value = asrPromptField, onValueChange = { v -> asrPromptField = v; memoryFieldsDirty = true }, modifier = Modifier.fillMaxWidth(), minLines = 4, maxLines = 10, label = { androidx.compose.material3.Text("ASR Prompt") }, shape = RoundedCornerShape(16.dp), colors = fieldColors)
+                }
+            }
+
+            SectionTitle("6. Translation System Memory")
+            SectionCard {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Hint("คำศัพท์ ชื่อเฉพาะ และบริบทที่ต้องใช้ระหว่างแปล")
+                    OutlinedTextField(value = translationMemoryField, onValueChange = { v -> translationMemoryField = v; memoryFieldsDirty = true }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 8, label = { androidx.compose.material3.Text("Translation Memory") }, shape = RoundedCornerShape(16.dp), colors = fieldColors)
+                }
+            }
+
+            SectionTitle("7. Translation System Prompt")
+            SectionCard {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Hint("คำสั่งกำหนดภาษาเป้าหมาย น้ำเสียง รูปแบบ และกติกาการแปล")
+                    OutlinedTextField(value = translationPromptField, onValueChange = { v -> translationPromptField = v; memoryFieldsDirty = true }, modifier = Modifier.fillMaxWidth(), minLines = 4, maxLines = 10, label = { androidx.compose.material3.Text("Translation Prompt") }, shape = RoundedCornerShape(16.dp), colors = fieldColors)
+                    TextButton(text = "รีเซ็ต Prompt แปลเป็นค่าเริ่มต้น", onClick = { translationPromptField = UserSettings.Defaults.DEFAULT_SYSTEM_PROMPT; memoryFieldsDirty = true })
+                }
+            }
+
+            SectionCard {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = {
+                        memoryFieldsDirty = true
+                        viewModel.update {
+                            it.copy(
+                                asrSystemMemory = asrMemoryField,
+                                asrSystemPrompt = asrPromptField,
+                                translationSystemMemory = translationMemoryField,
+                                translationSystemPrompt = translationPromptField,
+                            )
+                        }
+                    }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColorsPrimary()) {
+                        Text("บันทึก Memory และ Prompt ทั้งหมด")
+                    }
+                    TextButton(text = "ล้าง Memory และ Prompt ทั้งหมด", onClick = {
+                        asrMemoryField = ""
+                        asrPromptField = ""
+                        translationMemoryField = ""
+                        translationPromptField = ""
+                        memoryFieldsDirty = true
+                        viewModel.update {
+                            it.copy(
+                                asrSystemMemory = "",
+                                asrSystemPrompt = "",
+                                translationSystemMemory = "",
+                                translationSystemPrompt = "",
+                            )
+                        }
+                    }, modifier = Modifier.fillMaxWidth())
+                    Hint("ข้อมูลจะถูกจัดเก็บใน DataStore และนำไปใช้กับขั้นตอนที่เกี่ยวข้องเท่านั้น")
+                }
+            }
+        }
+
+        if (!settings.independentAiPipelineEnabled) {\n        // ---------------------------------------------------------------- Provider & models
+        CategoryHeader("Legacy Live Mode", "การตั้งค่าโหมดเดิม · ใช้เฉพาะเมื่อปิด Independent Pipeline")
         SectionTitle("ผู้ให้บริการแปลภาษา")
         SectionCard {
             Column(
@@ -211,7 +373,7 @@ fun SettingsScreen(
         }
 
         // ---------------------------------------------------------------- API key manager
-        CategoryHeader("API Key Manager", "จัดการคีย์หลัก คีย์สำรอง และทดสอบการเชื่อมต่อ")
+        CategoryHeader("Legacy Mode API Keys", "API Key สำหรับ Gemini Live หรือ Groq ในโหมดเดิมเท่านั้น")
         SectionTitle(if (isGroq) "Groq API Keys · สูงสุด 5 รายการ" else stringResource(R.string.settings_api))
         SectionCard {
             Column(
@@ -348,7 +510,7 @@ fun SettingsScreen(
         }
 
         // ---------------------------------------------------------------- Transcription & translation
-        CategoryHeader("Transcription & Translation", "แยกโมเดลถอดเสียงและโมเดลแปล พร้อมตรวจจับภาษาต้นฉบับอัตโนมัติ")
+        CategoryHeader("Legacy Mode Models", "โมเดล Whisper และ Groq Chat สำหรับโหมดเดิมเท่านั้น")
         if (isGroq) {
             SectionTitle("โมเดล")
             SectionCard {
@@ -511,169 +673,7 @@ fun SettingsScreen(
             }
         }
 
-        // ---------------------------------------------------------------- Independent AI pipeline
-        CategoryHeader("AI Pipeline", "ตั้งค่าลำดับการถอดเสียงและแปลภาษาแยกจากกัน")
-
-        SectionTitle("โหมดการทำงาน")
-        SectionCard {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SettingSwitchRow(
-                    title = "เปิดใช้ Independent Pipeline",
-                    summary = "แยกผู้ให้บริการถอดเสียง (ASR) และแปลภาษา (Translation)",
-                    checked = settings.independentAiPipelineEnabled,
-                    onCheckedChange = { enabled -> viewModel.update { it.copy(independentAiPipelineEnabled = enabled) } },
-                )
-                if (!settings.independentAiPipelineEnabled) {
-                    Hint("ปิดอยู่: แอปใช้ Pipeline เดิมตามผู้ให้บริการหลักด้านบน")
-                }
-            }
-        }
-
-        if (settings.independentAiPipelineEnabled) {
-            SectionTitle("1. Speech-to-Text · ASR")
-            SectionCard {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Hint("เลือกเฉพาะโมเดลที่ใช้ฟังเสียงและถอดเป็นข้อความ")
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ChoiceTile("Gemini", "ถอดเสียงด้วย Gemini", settings.asrProvider.equals("GEMINI", true), Modifier.weight(1f)) { viewModel.update { it.copy(asrProvider = "GEMINI") } }
-                        ChoiceTile("Custom AI", "ใช้ ASR API ของคุณ", settings.asrProvider.equals("CUSTOM", true), Modifier.weight(1f)) { viewModel.update { it.copy(asrProvider = "CUSTOM") } }
-                        ChoiceTile("Groq", "Whisper ASR", settings.asrProvider.equals("GROQ", true), Modifier.weight(1f)) { viewModel.update { it.copy(asrProvider = "GROQ") } }
-                    }
-                    if (settings.asrProvider.equals("GROQ", true)) {
-                        GroupLabel("Whisper Model")
-                        OptionRow("Whisper Large V3 Turbo", "เน้นความเร็ว", groqSpeechModel == "whisper-large-v3-turbo") { viewModel.selectGroqSpeechModel("whisper-large-v3-turbo") }
-                        OptionRow("Whisper Large V3", "เน้นความแม่นยำ", groqSpeechModel == "whisper-large-v3") { viewModel.selectGroqSpeechModel("whisper-large-v3") }
-                    }
-                }
-            }
-
-            SectionTitle("2. Translation · Text LLM")
-            SectionCard {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Hint("เลือกโมเดลที่รับข้อความจาก ASR แล้วแปลเป็นภาษาเป้าหมาย")
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ChoiceTile("Custom AI", "OpenAI-compatible API", settings.textTranslationProvider.equals("CUSTOM", true), Modifier.weight(1f)) { viewModel.update { it.copy(textTranslationProvider = "CUSTOM") } }
-                        ChoiceTile("Gemini", "Gemini Flash", settings.textTranslationProvider.equals("GEMINI", true), Modifier.weight(1f)) { viewModel.update { it.copy(textTranslationProvider = "GEMINI") } }
-                        ChoiceTile("Groq", "Groq Chat", settings.textTranslationProvider.equals("GROQ", true), Modifier.weight(1f)) { viewModel.update { it.copy(textTranslationProvider = "GROQ") } }
-                    }
-                    if (settings.textTranslationProvider.equals("GROQ", true)) {
-                        GroupLabel("Translation Model")
-                        listOf(
-                            Triple("openai/gpt-oss-120b", "GPT-OSS 120B", "คุณภาพและเข้าใจบริบทดี"),
-                            Triple("openai/gpt-oss-20b", "GPT-OSS 20B", "ตอบสนองเร็วกว่า"),
-                            Triple("qwen/qwen3.8-27b", "Qwen 3.8 27B", "ตัวเลือกเพิ่มเติม"),
-                        ).forEach { (model, title, desc) ->
-                            OptionRow(title, desc, groqChatModel == model) { viewModel.selectGroqChatModel(model) }
-                        }
-                    }
-                }
-            }
-
-            if (settings.asrProvider.equals("CUSTOM", true) || settings.textTranslationProvider.equals("CUSTOM", true)) {
-                SectionTitle("3. Custom AI · API Connection")
-                SectionCard {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Hint("ใช้ Base URL และ API Key ชุดเดียวกัน โดยกำหนด Model และ Endpoint แยกตามงาน")
-                        OutlinedTextField(value = settings.customBaseUrl, onValueChange = { v -> viewModel.update { it.copy(customBaseUrl = v) } }, modifier = Modifier.fillMaxWidth(), label = { androidx.compose.material3.Text("Base URL") }, singleLine = true, shape = RoundedCornerShape(16.dp), colors = fieldColors)
-                        OutlinedTextField(value = customApiKey, onValueChange = viewModel::updateCustomApiKey, modifier = Modifier.fillMaxWidth(), label = { androidx.compose.material3.Text("API Key") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii), shape = RoundedCornerShape(16.dp), colors = fieldColors)
-                        if (settings.asrProvider.equals("CUSTOM", true)) {
-                            if (settings.customBaseUrl.contains("integrate.api.nvidia.com", ignoreCase = true)) {
-                                Hint("NVIDIA endpoint นี้รองรับ Chat Completions สำหรับแปลข้อความ ไม่ใช่ Audio Transcriptions · ให้เลือก Gemini ในส่วน ASR และเลือก Custom AI ในส่วน Translation เพื่อป้องกัน HTTP 404")
-                            }
-                            GroupLabel("ASR")
-                            OutlinedTextField(value = settings.customAsrModel, onValueChange = { v -> viewModel.update { it.copy(customAsrModel = v) } }, modifier = Modifier.fillMaxWidth(), label = { androidx.compose.material3.Text("ASR Model") }, singleLine = true, shape = RoundedCornerShape(16.dp), colors = fieldColors)
-                            GroupLabel("Transcription Endpoint")
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                ChoiceTile("Base URL มี /v1", "/audio/transcriptions", settings.customTranscriptionPath == "/audio/transcriptions", Modifier.weight(1f)) { viewModel.update { it.copy(customTranscriptionPath = "/audio/transcriptions") } }
-                                ChoiceTile("Base URL ไม่มี /v1", "/v1/audio/transcriptions", settings.customTranscriptionPath == "/v1/audio/transcriptions", Modifier.weight(1f)) { viewModel.update { it.copy(customTranscriptionPath = "/v1/audio/transcriptions") } }
-                            }
-                        }
-                        if (settings.textTranslationProvider.equals("CUSTOM", true)) {
-                            GroupLabel("Translation")
-                            OutlinedTextField(value = settings.customTranslationModel, onValueChange = { v -> viewModel.update { it.copy(customTranslationModel = v) } }, modifier = Modifier.fillMaxWidth(), label = { androidx.compose.material3.Text("Translation Model") }, singleLine = true, shape = RoundedCornerShape(16.dp), colors = fieldColors)
-                            OutlinedTextField(value = settings.customChatPath, onValueChange = { v -> viewModel.update { it.copy(customChatPath = v) } }, modifier = Modifier.fillMaxWidth(), label = { androidx.compose.material3.Text("Chat Completion Endpoint") }, singleLine = true, shape = RoundedCornerShape(16.dp), colors = fieldColors)
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = viewModel::saveCustomApiKey, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColorsPrimary()) { Text("บันทึก API Key") }
-                            Button(onClick = {
-                                viewModel.saveCustomApiKey()
-                                viewModel.testCustomAiConnection(settings.customBaseUrl, settings.customChatPath, settings.customTranslationModel)
-                            }, modifier = Modifier.weight(1f), enabled = !testing, colors = ButtonDefaults.buttonColorsPrimary()) { Text(if (testing) "กำลังทดสอบ..." else "ทดสอบ API") }
-                        }
-                        if (!testResult.isNullOrBlank()) Hint(testResult.orEmpty())
-                    }
-                }
-            }
-
-            SectionTitle("4. ASR System Memory")
-            SectionCard {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Hint("บริบทหรือข้อมูลที่ช่วยให้ระบบถอดเสียงได้ตรงกับเนื้อหา")
-                    OutlinedTextField(value = asrMemoryField, onValueChange = { v -> asrMemoryField = v; memoryFieldsDirty = true }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 8, label = { androidx.compose.material3.Text("ASR Memory") }, shape = RoundedCornerShape(16.dp), colors = fieldColors)
-                }
-            }
-
-            SectionTitle("5. ASR System Prompt")
-            SectionCard {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Hint("คำสั่งเฉพาะสำหรับขั้นตอนถอดเสียง ไม่ปะปนกับคำสั่งแปลภาษา")
-                    OutlinedTextField(value = asrPromptField, onValueChange = { v -> asrPromptField = v; memoryFieldsDirty = true }, modifier = Modifier.fillMaxWidth(), minLines = 4, maxLines = 10, label = { androidx.compose.material3.Text("ASR Prompt") }, shape = RoundedCornerShape(16.dp), colors = fieldColors)
-                }
-            }
-
-            SectionTitle("6. Translation System Memory")
-            SectionCard {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Hint("คำศัพท์ ชื่อเฉพาะ และบริบทที่ต้องใช้ระหว่างแปล")
-                    OutlinedTextField(value = translationMemoryField, onValueChange = { v -> translationMemoryField = v; memoryFieldsDirty = true }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 8, label = { androidx.compose.material3.Text("Translation Memory") }, shape = RoundedCornerShape(16.dp), colors = fieldColors)
-                }
-            }
-
-            SectionTitle("7. Translation System Prompt")
-            SectionCard {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Hint("คำสั่งกำหนดภาษาเป้าหมาย น้ำเสียง รูปแบบ และกติกาการแปล")
-                    OutlinedTextField(value = translationPromptField, onValueChange = { v -> translationPromptField = v; memoryFieldsDirty = true }, modifier = Modifier.fillMaxWidth(), minLines = 4, maxLines = 10, label = { androidx.compose.material3.Text("Translation Prompt") }, shape = RoundedCornerShape(16.dp), colors = fieldColors)
-                    TextButton(text = "รีเซ็ต Prompt แปลเป็นค่าเริ่มต้น", onClick = { translationPromptField = UserSettings.Defaults.DEFAULT_SYSTEM_PROMPT; memoryFieldsDirty = true })
-                }
-            }
-
-            SectionCard {
-                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = {
-                        memoryFieldsDirty = true
-                        viewModel.update {
-                            it.copy(
-                                asrSystemMemory = asrMemoryField,
-                                asrSystemPrompt = asrPromptField,
-                                translationSystemMemory = translationMemoryField,
-                                translationSystemPrompt = translationPromptField,
-                            )
-                        }
-                    }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColorsPrimary()) {
-                        Text("บันทึก Memory และ Prompt ทั้งหมด")
-                    }
-                    TextButton(text = "ล้าง Memory และ Prompt ทั้งหมด", onClick = {
-                        asrMemoryField = ""
-                        asrPromptField = ""
-                        translationMemoryField = ""
-                        translationPromptField = ""
-                        memoryFieldsDirty = true
-                        viewModel.update {
-                            it.copy(
-                                asrSystemMemory = "",
-                                asrSystemPrompt = "",
-                                translationSystemMemory = "",
-                                translationSystemPrompt = "",
-                            )
-                        }
-                    }, modifier = Modifier.fillMaxWidth())
-                    Hint("ข้อมูลจะถูกจัดเก็บใน DataStore และนำไปใช้กับขั้นตอนที่เกี่ยวข้องเท่านั้น")
-                }
-            }
-        }
-
-        // ---------------------------------------------------------------- Permissions
+        }\n\n        // ---------------------------------------------------------------- Permissions
         SectionTitle(stringResource(R.string.settings_permissions))
         SectionCard {
             Column(
