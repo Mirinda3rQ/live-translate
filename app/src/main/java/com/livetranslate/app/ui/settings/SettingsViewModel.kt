@@ -99,6 +99,38 @@ class SettingsViewModel(
         clearTestResult()
     }
 
+
+    private val _customApiKey = MutableStateFlow(apiKeyStore.getCustomApiKey())
+    val customApiKey: StateFlow<String> = _customApiKey.asStateFlow()
+
+    fun updateCustomApiKey(value: String) {
+        _customApiKey.value = value
+        clearTestResult()
+    }
+
+    fun saveCustomApiKey() {
+        apiKeyStore.setCustomApiKey(_customApiKey.value)
+    }
+
+    fun testCustomAiConnection(baseUrl: String, path: String, model: String) {
+        viewModelScope.launch {
+            _testing.value = true
+            saveCustomApiKey()
+            _testResult.value = "กำลังทดสอบ Custom AI..."
+            val result = com.livetranslate.app.live.CustomAiClient().testConnection(
+                baseUrl = baseUrl,
+                endpointPath = path,
+                apiKey = apiKeyStore.getCustomApiKey(),
+                model = model,
+            )
+            _testResult.value = result.fold(
+                onSuccess = { "เชื่อมต่อสำเร็จ: $it" },
+                onFailure = { "เชื่อมต่อไม่สำเร็จ: ${it.message ?: "ไม่ทราบสาเหตุ"}" },
+            )
+            _testing.value = false
+        }
+    }
+
     private val _testResult = MutableStateFlow<String?>(null)
     val testResult: StateFlow<String?> = _testResult.asStateFlow()
 
