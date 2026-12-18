@@ -115,19 +115,24 @@ class SettingsViewModel(
     fun testCustomAiConnection(baseUrl: String, path: String, model: String) {
         viewModelScope.launch {
             _testing.value = true
-            saveCustomApiKey()
-            _testResult.value = "กำลังทดสอบ Custom AI..."
-            val result = com.livetranslate.app.live.CustomAiClient().testConnection(
-                baseUrl = baseUrl,
-                endpointPath = path,
-                apiKey = apiKeyStore.getCustomApiKey(),
-                model = model,
-            )
-            _testResult.value = result.fold(
-                onSuccess = { "เชื่อมต่อสำเร็จ: $it" },
-                onFailure = { "เชื่อมต่อไม่สำเร็จ: ${it.message ?: "ไม่ทราบสาเหตุ"}" },
-            )
-            _testing.value = false
+            _testResult.value = "กำลังทดสอบ Custom AI · ${model.trim().ifBlank { "ไม่ระบุ Model" }}..."
+            try {
+                saveCustomApiKey()
+                val result = com.livetranslate.app.live.CustomAiClient().testConnection(
+                    baseUrl = baseUrl,
+                    endpointPath = path,
+                    apiKey = apiKeyStore.getCustomApiKey(),
+                    model = model,
+                )
+                _testResult.value = result.fold(
+                    onSuccess = { "ทดสอบสำเร็จ: $it" },
+                    onFailure = { "ทดสอบไม่สำเร็จ: ${it.message ?: "ไม่ทราบสาเหตุ"}" },
+                )
+            } catch (e: Exception) {
+                _testResult.value = "ทดสอบไม่สำเร็จ: ${e.message ?: "เกิดข้อผิดพลาด"}"
+            } finally {
+                _testing.value = false
+            }
         }
     }
 
