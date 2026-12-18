@@ -210,23 +210,40 @@ fun SubtitleScreen(
                         color = if (running) Booth.Success else MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                 }
+                val independent = settings.independentAiPipelineEnabled
+                val asrName = when (settings.asrProvider.uppercase()) {
+                    "CUSTOM" -> "Custom AI"
+                    "GEMINI" -> "Gemini"
+                    else -> "Groq Whisper"
+                }
+                val translationName = when (settings.textTranslationProvider.uppercase()) {
+                    "CUSTOM" -> "Custom AI"
+                    "GEMINI" -> "Gemini Flash"
+                    else -> "Groq Chat"
+                }
+                val engineTitle = if (independent) "$asrName  +  $translationName" else when (settings.translationProvider) {
+                    com.livetranslate.app.data.TranslationProvider.GEMINI -> "Gemini Live"
+                    com.livetranslate.app.data.TranslationProvider.GROQ -> "Groq"
+                }
+                val engineDescription = if (independent) {
+                    "แยกถอดเสียงและแปลข้อความตาม Provider ที่เลือก"
+                } else when (settings.translationProvider) {
+                    com.livetranslate.app.data.TranslationProvider.GEMINI -> "ตรวจจับเสียงและแปลแบบ Live"
+                    com.livetranslate.app.data.TranslationProvider.GROQ -> "Groq Whisper และ Groq Chat"
+                }
+                val engineFlow = if (independent) {
+                    "Media audio  →  $asrName  →  $translationName  →  Thai"
+                } else when (settings.translationProvider) {
+                    com.livetranslate.app.data.TranslationProvider.GEMINI ->
+                        "Media audio  →  Gemini Live  →  Thai subtitles"
+                    com.livetranslate.app.data.TranslationProvider.GROQ ->
+                        "Media audio  →  Whisper  →  Groq Chat  →  Thai"
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
+                        Text(text = engineTitle, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                         Text(
-                            text = when (settings.translationProvider) {
-                                com.livetranslate.app.data.TranslationProvider.GEMINI -> "Gemini Live"
-                                com.livetranslate.app.data.TranslationProvider.GROQ -> "Groq"
-                            },
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            text = when (settings.translationProvider) {
-                                com.livetranslate.app.data.TranslationProvider.GEMINI ->
-                                    "ตรวจจับเสียงและแปลแบบ Live"
-                                com.livetranslate.app.data.TranslationProvider.GROQ ->
-                                    "Groq Whisper และ Groq Chat"
-                            },
+                            text = engineDescription,
                             fontSize = 12.sp,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
@@ -237,12 +254,7 @@ fun SubtitleScreen(
                     )
                 }
                 Text(
-                    text = when (settings.translationProvider) {
-                        com.livetranslate.app.data.TranslationProvider.GEMINI ->
-                            "Media audio  →  Gemini Live  →  Thai subtitles"
-                        com.livetranslate.app.data.TranslationProvider.GROQ ->
-                            "Media audio  →  Whisper  →  Groq Chat  →  Thai"
-                    },
+                    text = engineFlow,
                     fontSize = 12.sp,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
