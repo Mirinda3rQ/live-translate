@@ -577,6 +577,9 @@ fun SettingsScreen(
                         OutlinedTextField(value = settings.customBaseUrl, onValueChange = { v -> viewModel.update { it.copy(customBaseUrl = v) } }, modifier = Modifier.fillMaxWidth(), label = { androidx.compose.material3.Text("Base URL") }, singleLine = true, shape = RoundedCornerShape(16.dp), colors = fieldColors)
                         OutlinedTextField(value = customApiKey, onValueChange = viewModel::updateCustomApiKey, modifier = Modifier.fillMaxWidth(), label = { androidx.compose.material3.Text("API Key") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii), shape = RoundedCornerShape(16.dp), colors = fieldColors)
                         if (settings.asrProvider.equals("CUSTOM", true)) {
+                            if (settings.customBaseUrl.contains("integrate.api.nvidia.com", ignoreCase = true)) {
+                                Hint("NVIDIA endpoint นี้รองรับ Chat Completions สำหรับแปลข้อความ ไม่ใช่ Audio Transcriptions · ให้เลือก Gemini ในส่วน ASR และเลือก Custom AI ในส่วน Translation เพื่อป้องกัน HTTP 404")
+                            }
                             GroupLabel("ASR")
                             OutlinedTextField(value = settings.customAsrModel, onValueChange = { v -> viewModel.update { it.copy(customAsrModel = v) } }, modifier = Modifier.fillMaxWidth(), label = { androidx.compose.material3.Text("ASR Model") }, singleLine = true, shape = RoundedCornerShape(16.dp), colors = fieldColors)
                             GroupLabel("Transcription Endpoint")
