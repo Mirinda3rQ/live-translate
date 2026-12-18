@@ -479,9 +479,8 @@ class SubtitleSessionService : Service() {
         val app = application as LiveTranslateApp
         val queue = Channel<ByteArray>(Channel.UNLIMITED)
         flashAudioQueue = queue
-        // Chunks waiting in [queue]. Live subtitles that arrive many seconds late are useless,
-        // so when more than MAX_PENDING_CHUNKS are waiting the oldest ones are skipped.
-        val pendingChunks = java.util.concurrent.atomic.AtomicInteger(0)
+        // Preserve every captured speech chunk until the selected translator consumes it.
+        // Dropping queued chunks caused intermittent missing subtitles when translation lagged.
         synchronized(flashAudioBufferLock) { flashAudioBuffer = ByteArrayOutputStream() }
         speechChunker.reset()
         flashTranslationJob = scope.launch {
@@ -492,11 +491,6 @@ class SubtitleSessionService : Service() {
             var usingGeminiFallback = false
             var hybridStatusShown = false
             for (pcm in queue) {
-                val waitingBehind = pendingChunks.decrementAndGet()
-                if (waitingBehind >= MAX_PENDING_CHUNKS) {
-                    diag("drop", "stale chunk ${pcm.size / 32} ms skipped; $waitingBehind newer chunks waiting")
-                    continue
-                }
                 translationMutex.withLock {
                     if (!stopping) {
                         try {
@@ -670,8 +664,8 @@ class SubtitleSessionService : Service() {
             // not split mid-word before transcription.
             speechChunker.offer(pcm, hasAudibleMediaAudio(pcm)).forEach {
                 diag("audio", "chunk ${it.size / 32} ms")
-                pendingChunks.incrementAndGet()
-                if (!queue.trySend(it).isSuccess) pendingChunks.decrementAndGet()
+                // The unlimited channel retains this complete chunk for serial translation.
+                queue.trySend(it)
             }
         }
         val onError: (String) -> Unit = { message -> scope.launch { stopEverything(message, error = true) } }
@@ -1497,7 +1491,6 @@ class SubtitleSessionService : Service() {
         private const val RECONNECT_BASE_DELAY_MS = 1_500L
         private const val RECOGNITION_RESTART_DELAY_MS = 350L
         private const val HYBRID_CONTEXT_LINES = 5
-        private const val MAX_PENDING_CHUNKS = 2
         private const val JAPANESE_LOCALE = "ja-JP"
         private const val CHINESE_LOCALE = "zh-CN"
         const val ACTION_START = "com.livetranslate.app.action.START_SUBTITLE"
