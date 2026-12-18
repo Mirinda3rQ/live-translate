@@ -34,6 +34,7 @@ class UserSettingsRepository(private val context: Context) {
         val geminiFlashSourceLanguage = stringPreferencesKey("gemini_flash_source_language")
         val geminiFlashSystemInstructions = stringPreferencesKey("gemini_flash_system_instructions")
         val customPrompt = stringPreferencesKey("custom_prompt")
+        val independentAiPipelineEnabled = booleanPreferencesKey("independent_ai_pipeline_enabled")
         val asrProvider = stringPreferencesKey("asr_provider")
         val textTranslationProvider = stringPreferencesKey("text_translation_provider")
         val customBaseUrl = stringPreferencesKey("custom_base_url")
@@ -72,6 +73,7 @@ class UserSettingsRepository(private val context: Context) {
             prefs[Keys.geminiFlashSourceLanguage] = next.geminiFlashSourceLanguage
             prefs[Keys.geminiFlashSystemInstructions] = next.geminiFlashSystemInstructions
             prefs[Keys.customPrompt] = next.customPrompt
+            prefs[Keys.independentAiPipelineEnabled] = next.independentAiPipelineEnabled
             prefs[Keys.asrProvider] = next.asrProvider
             prefs[Keys.textTranslationProvider] = next.textTranslationProvider
             prefs[Keys.customBaseUrl] = next.customBaseUrl
@@ -124,6 +126,7 @@ class UserSettingsRepository(private val context: Context) {
         geminiFlashSystemInstructions = this[Keys.geminiFlashSystemInstructions]
             ?: UserSettings.Defaults.GEMINI_FLASH_SYSTEM_INSTRUCTIONS,
         customPrompt = this[Keys.customPrompt] ?: UserSettings.Defaults.CUSTOM_PROMPT,
+        independentAiPipelineEnabled = this[Keys.independentAiPipelineEnabled] ?: false,
         asrProvider = this[Keys.asrProvider] ?: UserSettings.Defaults.ASR_PROVIDER,
         textTranslationProvider = this[Keys.textTranslationProvider] ?: UserSettings.Defaults.TEXT_TRANSLATION_PROVIDER,
         customBaseUrl = this[Keys.customBaseUrl] ?: UserSettings.Defaults.CUSTOM_BASE_URL,
