@@ -533,6 +533,11 @@ fun SettingsScreen(
                     OutlinedTextField(value = settings.translationSystemMemory, onValueChange = { v -> viewModel.update { it.copy(translationSystemMemory = v) } }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 6, label = { androidx.compose.material3.Text("System Memory · Translation") }, shape = RoundedCornerShape(16.dp), colors = fieldColors)
                     GroupLabel("Translation System Prompt")
                     OutlinedTextField(value = settings.translationSystemPrompt, onValueChange = { v -> viewModel.update { it.copy(translationSystemPrompt = v) } }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 8, label = { androidx.compose.material3.Text("System Prompt · Translation") }, shape = RoundedCornerShape(16.dp), colors = fieldColors)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { viewModel.update { it.copy(asrSystemMemory = settings.asrSystemMemory, asrSystemPrompt = settings.asrSystemPrompt, translationSystemMemory = settings.translationSystemMemory, translationSystemPrompt = settings.translationSystemPrompt) } }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColorsPrimary()) { Text("บันทึก Memory / Prompt") }
+                        TextButton(text = "ล้างทั้งหมด", onClick = { viewModel.update { it.copy(asrSystemMemory = "", asrSystemPrompt = "", translationSystemMemory = "", translationSystemPrompt = "") } })
+                    }
+                    TextButton(text = "รีเซ็ต Prompt แปลเป็นค่าเริ่มต้น", onClick = { viewModel.update { it.copy(translationSystemPrompt = UserSettings.Defaults.DEFAULT_SYSTEM_PROMPT) } })
                     Hint("System Memory และ Prompt จะถูกบันทึกใน DataStore และส่งไปยังขั้นตอนที่เลือกจริง ส่วน API Key จัดเก็บใน EncryptedSharedPreferences")
                 } else {
                     Hint("ปิดอยู่: แอปยังใช้ Pipeline เดิมตามตัวเลือก Gemini Live / Groq ด้านบน")
