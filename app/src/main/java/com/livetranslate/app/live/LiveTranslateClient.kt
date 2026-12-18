@@ -122,7 +122,7 @@ class LiveTranslateClient {
         val echoTargetLanguage: Boolean = true,
         /** Server-issued handle; non-null reconnects into the previous session. */
         val resumptionHandle: String? = null,
-        val customPrompt: String = "",
+        val systemPrompt: String = "",
     )
 
     sealed class ConnectionState {
@@ -489,7 +489,7 @@ class LiveTranslateClient {
      */
     private fun buildSetupMessage(config: SessionConfig): String {
         val model = config.modelId.trim().removePrefix("models/")
-        val userPrompt = config.customPrompt.trim().ifBlank {
+        val userPrompt = config.systemPrompt.trim().ifBlank {
             com.livetranslate.app.data.UserSettings.Defaults.DEFAULT_SYSTEM_PROMPT
         }
         // Defensive only: gemini-3.5-live-translate-preview has been reported to
