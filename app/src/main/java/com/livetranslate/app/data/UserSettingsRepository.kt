@@ -72,7 +72,6 @@ class UserSettingsRepository(private val context: Context) {
             prefs[Keys.geminiFlashTestMode] = next.geminiFlashTestMode
             prefs[Keys.geminiFlashSourceLanguage] = next.geminiFlashSourceLanguage
             prefs[Keys.geminiFlashSystemInstructions] = next.geminiFlashSystemInstructions
-            prefs[Keys.customPrompt] = next.customPrompt
             prefs[Keys.independentAiPipelineEnabled] = next.independentAiPipelineEnabled
             prefs[Keys.asrProvider] = next.asrProvider
             prefs[Keys.textTranslationProvider] = next.textTranslationProvider
@@ -125,7 +124,6 @@ class UserSettingsRepository(private val context: Context) {
         },
         geminiFlashSystemInstructions = this[Keys.geminiFlashSystemInstructions]
             ?: UserSettings.Defaults.GEMINI_FLASH_SYSTEM_INSTRUCTIONS,
-        customPrompt = this[Keys.customPrompt] ?: UserSettings.Defaults.CUSTOM_PROMPT,
         independentAiPipelineEnabled = this[Keys.independentAiPipelineEnabled] ?: false,
         asrProvider = this[Keys.asrProvider] ?: UserSettings.Defaults.ASR_PROVIDER,
         textTranslationProvider = this[Keys.textTranslationProvider] ?: UserSettings.Defaults.TEXT_TRANSLATION_PROVIDER,
