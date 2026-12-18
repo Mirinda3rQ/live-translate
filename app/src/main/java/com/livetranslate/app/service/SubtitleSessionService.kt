@@ -441,10 +441,12 @@ class SubtitleSessionService : Service() {
             }
             if (currentSettings.independentAiPipelineEnabled || currentSettings.translationProvider != TranslationProvider.GEMINI) {
                 startFlashAudioCapture(key)
-                SessionBus.setStatus(
-                    SessionBus.Status.Running,
-                    "Groq กำลังแปลเสียงเป็นภาษาไทย",
-                )
+                val statusMessage = if (currentSettings.independentAiPipelineEnabled) {
+                    "${currentSettings.asrProvider} กำลังถอดเสียง · ${currentSettings.textTranslationProvider} กำลังแปลภาษาไทย"
+                } else {
+                    "Groq กำลังแปลเสียงเป็นภาษาไทย"
+                }
+                SessionBus.setStatus(SessionBus.Status.Running, statusMessage)
                 return
             }
             if (currentSettings.geminiFlashTestMode) {
@@ -1324,22 +1326,30 @@ class SubtitleSessionService : Service() {
         scope.launch {
             delay(300L)
             if (stopping) return@launch
-            val groqPipeline = currentSettings.translationProvider != TranslationProvider.GEMINI
-            val key = if (groqPipeline) app.apiKeyStore.getGroqApiKey() else app.apiKeyStore.nextRotatedKey()
+            val independent = currentSettings.independentAiPipelineEnabled
+            val groqPipeline = !independent && currentSettings.translationProvider != TranslationProvider.GEMINI
+            val key = if (independent) {
+                when (currentSettings.asrProvider.uppercase()) {
+                    "CUSTOM" -> app.apiKeyStore.getCustomApiKey()
+                    "GEMINI" -> app.apiKeyStore.getApiKey()
+                    else -> app.apiKeyStore.getGroqApiKey()
+                }
+            } else if (groqPipeline) app.apiKeyStore.getGroqApiKey() else app.apiKeyStore.nextRotatedKey()
             if (key.isBlank()) {
                 stopEverything(AppStrings.get(R.string.msg_need_api_key), error = true)
-                return@launch
+                return
             }
-            if (groqPipeline || currentSettings.geminiFlashTestMode) {
+            if (independent || groqPipeline || currentSettings.geminiFlashTestMode) {
                 startFlashAudioCapture(key)
                 if (!stopping) {
-                    SessionBus.setStatus(
-                        SessionBus.Status.Running,
-                        when (currentSettings.translationProvider) {
-                            TranslationProvider.GROQ -> "Groq กำลังแปลเสียงเป็นภาษาไทย"
-                            TranslationProvider.GEMINI -> getString(R.string.gemini_flash_test_running)
-                        },
-                    )
+                    val statusMessage = if (independent) {
+                        "${currentSettings.asrProvider} กำลังถอดเสียง · ${currentSettings.textTranslationProvider} กำลังแปลภาษาไทย"
+                    } else if (groqPipeline) {
+                        "Groq กำลังแปลเสียงเป็นภาษาไทย"
+                    } else {
+                        getString(R.string.gemini_flash_test_running)
+                    }
+                    SessionBus.setStatus(SessionBus.Status.Running, statusMessage)
                 }
                 restartInProgress = false
             } else {
