@@ -463,7 +463,7 @@ class SubtitleSessionService : Service() {
                     // instead of staying silent so same-language audio still
                     // produces captions (e.g. Chinese video → Chinese subtitles).
                     echoTargetLanguage = true,
-                    customPrompt = currentSettings.effectiveTranslationPrompt,
+                    systemPrompt = currentSettings.effectiveTranslationPrompt,
                 ),
             )
     }
@@ -1054,7 +1054,7 @@ class SubtitleSessionService : Service() {
                     ),
                     echoTargetLanguage = true,
                     resumptionHandle = handle,
-                    customPrompt = currentSettings.effectiveTranslationPrompt,
+                    systemPrompt = currentSettings.effectiveTranslationPrompt,
                 ),
             )
         }
@@ -1344,7 +1344,7 @@ class SubtitleSessionService : Service() {
                             currentSettings.targetLanguageCode,
                         ),
                         echoTargetLanguage = true,
-                        customPrompt = currentSettings.effectiveTranslationPrompt,
+                        systemPrompt = currentSettings.effectiveTranslationPrompt,
                     ),
                 )
                 // Safety net: never leave auto-reconnect suppressed if setup never completes.
