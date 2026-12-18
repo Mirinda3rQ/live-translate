@@ -209,8 +209,58 @@ fun SettingsScreen(
                 }
             }
 
+            if (settings.asrProvider.equals("GEMINI", true) || settings.textTranslationProvider.equals("GEMINI", true)) {
+                SectionTitle("3. Gemini API Key · สำหรับ Pipeline นี้")
+                SectionCard {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Hint("ใช้เมื่อเลือก Gemini ใน ASR หรือ Translation เท่านั้น · แยกจาก Gemini Live Mode")
+                        GeminiKeyFields(
+                            apiKeyFields = apiKeyFields,
+                            reveal = revealKey,
+                            viewModel = viewModel,
+                            fieldColors = fieldColors,
+                        )
+                        TextButton(
+                            text = stringResource(if (revealKey) R.string.settings_hide else R.string.settings_show),
+                            onClick = { revealKey = !revealKey },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Button(
+                            onClick = viewModel::saveApiKeys,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColorsPrimary(),
+                        ) { Text("บันทึก Gemini API Key") }
+                    }
+                }
+            }
+
+            if (settings.asrProvider.equals("GROQ", true) || settings.textTranslationProvider.equals("GROQ", true)) {
+                SectionTitle("4. Groq API Keys · สำหรับ Pipeline นี้")
+                SectionCard {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Hint("ใช้เมื่อเลือก Groq ใน ASR หรือ Translation เท่านั้น · แยกจาก Legacy Live Mode")
+                        GroqKeyFields(
+                            apiKeyFields = groqApiKeyFields,
+                            reveal = revealGroqKey,
+                            viewModel = viewModel,
+                            fieldColors = fieldColors,
+                        )
+                        TextButton(
+                            text = if (revealGroqKey) "ซ่อน API Keys" else "แสดง API Keys",
+                            onClick = { revealGroqKey = !revealGroqKey },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Button(
+                            onClick = viewModel::saveGroqApiKeys,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColorsPrimary(),
+                        ) { Text("บันทึก Groq API Keys") }
+                    }
+                }
+            }
+
             if (settings.asrProvider.equals("CUSTOM", true) || settings.textTranslationProvider.equals("CUSTOM", true)) {
-                SectionTitle("3. Custom AI · API Connection")
+                SectionTitle("5. Custom AI · API Connection")
                 SectionCard {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Hint("ใช้ Base URL และ API Key ชุดเดียวกัน โดยกำหนด Model และ Endpoint แยกตามงาน")
@@ -245,7 +295,7 @@ fun SettingsScreen(
                 }
             }
 
-            SectionTitle("4. ASR System Memory")
+            SectionTitle("6. ASR System Memory")
             SectionCard {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Hint("บริบทหรือข้อมูลที่ช่วยให้ระบบถอดเสียงได้ตรงกับเนื้อหา")
@@ -253,7 +303,7 @@ fun SettingsScreen(
                 }
             }
 
-            SectionTitle("5. ASR System Prompt")
+            SectionTitle("7. ASR System Prompt")
             SectionCard {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Hint("คำสั่งเฉพาะสำหรับขั้นตอนถอดเสียง ไม่ปะปนกับคำสั่งแปลภาษา")
@@ -261,7 +311,7 @@ fun SettingsScreen(
                 }
             }
 
-            SectionTitle("6. Translation System Memory")
+            SectionTitle("8. Translation System Memory")
             SectionCard {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Hint("คำศัพท์ ชื่อเฉพาะ และบริบทที่ต้องใช้ระหว่างแปล")
@@ -269,7 +319,7 @@ fun SettingsScreen(
                 }
             }
 
-            SectionTitle("7. Translation System Prompt")
+            SectionTitle("9. Translation System Prompt")
             SectionCard {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Hint("คำสั่งกำหนดภาษาเป้าหมาย น้ำเสียง รูปแบบ และกติกาการแปล")
