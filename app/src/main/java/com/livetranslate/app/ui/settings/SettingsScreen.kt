@@ -723,7 +723,9 @@ fun SettingsScreen(
             }
         }
 
-        }\n\n        // ---------------------------------------------------------------- Permissions
+        }
+
+        // ---------------------------------------------------------------- Permissions
         SectionTitle(stringResource(R.string.settings_permissions))
         SectionCard {
             Column(
@@ -797,6 +799,82 @@ fun SettingsScreen(
 }
 
 // ====================================================================== helpers
+
+@Composable
+private fun GeminiKeyFields(
+    apiKeyFields: List<TextFieldValue>,
+    reveal: Boolean,
+    viewModel: SettingsViewModel,
+    fieldColors: TextFieldColors,
+) {
+    apiKeyFields.forEachIndexed { index, field ->
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedTextField(
+                value = field,
+                onValueChange = { viewModel.updateApiKeyField(index, it) },
+                modifier = Modifier.weight(1f),
+                label = { androidx.compose.material3.Text("Gemini API Key ${index + 1}") },
+                singleLine = true,
+                visualTransformation = if (reveal) VisualTransformation.None else PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                shape = RoundedCornerShape(16.dp),
+                colors = fieldColors,
+            )
+            if (index > 0) IconButton(onClick = { viewModel.removeApiKeyField(index) }) {
+                Icon(Icons.Outlined.Remove, contentDescription = "Remove key")
+            }
+        }
+    }
+    Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+        TextButton(text = "เพิ่ม API Key", onClick = viewModel::addApiKeyField)
+    }
+}
+
+@Composable
+private fun GroqKeyFields(
+    apiKeyFields: List<TextFieldValue>,
+    reveal: Boolean,
+    viewModel: SettingsViewModel,
+    fieldColors: TextFieldColors,
+) {
+    apiKeyFields.forEachIndexed { index, field ->
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedTextField(
+                value = field,
+                onValueChange = { viewModel.updateGroqApiKeyField(index, it) },
+                modifier = Modifier.weight(1f),
+                label = { androidx.compose.material3.Text("Groq API Key ${index + 1}") },
+                singleLine = true,
+                visualTransformation = if (reveal) VisualTransformation.None else PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                shape = RoundedCornerShape(16.dp),
+                colors = fieldColors,
+            )
+            if (index > 0) IconButton(onClick = { viewModel.removeGroqApiKeyField(index) }) {
+                Icon(Icons.Outlined.Remove, contentDescription = "Remove key")
+            }
+        }
+    }
+    Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+        TextButton(text = "เพิ่ม API Key", onClick = viewModel::addGroqApiKeyField)
+    }
+}
+
+@Composable
+private fun PresetChip(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    TextButton(text = label, onClick = onClick, modifier = modifier)
+}
+
+@Composable
+private fun SliderRow(title: String, valueText: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(title, fontWeight = FontWeight.SemiBold)
+            Text(valueText, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+        }
+        content()
+    }
+}
 
 @Composable
 private fun appFieldColors(): TextFieldColors {
