@@ -94,6 +94,21 @@ fun SettingsScreen(
     var revealGroqKey by remember { mutableStateOf(false) }
     var advancedOpen by remember { mutableStateOf(false) }
 
+    // Keep long-form prompts locally while typing; persist them only on Save.
+    var asrMemoryField by remember { mutableStateOf(settings.asrSystemMemory) }
+    var asrPromptField by remember { mutableStateOf(settings.asrSystemPrompt) }
+    var translationMemoryField by remember { mutableStateOf(settings.translationSystemMemory) }
+    var translationPromptField by remember { mutableStateOf(settings.translationSystemPrompt) }
+    var memoryFieldsDirty by remember { mutableStateOf(false) }
+    LaunchedEffect(settings.asrSystemMemory, settings.asrSystemPrompt, settings.translationSystemMemory, settings.translationSystemPrompt) {
+        if (!memoryFieldsDirty) {
+            asrMemoryField = settings.asrSystemMemory
+            asrPromptField = settings.asrSystemPrompt
+            translationMemoryField = settings.translationSystemMemory
+            translationPromptField = settings.translationSystemPrompt
+        }
+    }
+
     var endpointHydrated by remember { mutableStateOf(false) }
     var modelHydrated by remember { mutableStateOf(false) }
     LaunchedEffect(settings.endpoint) {
@@ -526,18 +541,18 @@ fun SettingsScreen(
                     }
                     if (!testResult.isNullOrBlank()) Hint(testResult.orEmpty())
                     GroupLabel("ASR System Memory")
-                    OutlinedTextField(value = settings.asrSystemMemory, onValueChange = { v -> viewModel.update { it.copy(asrSystemMemory = v) } }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 6, label = { androidx.compose.material3.Text("System Memory · ASR") }, shape = RoundedCornerShape(16.dp), colors = fieldColors)
+                    OutlinedTextField(value = asrMemoryField, onValueChange = { v -> asrMemoryField = v; memoryFieldsDirty = true }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 6, label = { androidx.compose.material3.Text("System Memory · ASR") }, shape = RoundedCornerShape(16.dp), colors = fieldColors)
                     GroupLabel("ASR System Prompt")
-                    OutlinedTextField(value = settings.asrSystemPrompt, onValueChange = { v -> viewModel.update { it.copy(asrSystemPrompt = v) } }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 8, label = { androidx.compose.material3.Text("System Prompt · ASR") }, shape = RoundedCornerShape(16.dp), colors = fieldColors)
+                    OutlinedTextField(value = asrPromptField, onValueChange = { v -> asrPromptField = v; memoryFieldsDirty = true }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 8, label = { androidx.compose.material3.Text("System Prompt · ASR") }, shape = RoundedCornerShape(16.dp), colors = fieldColors)
                     GroupLabel("Translation System Memory")
-                    OutlinedTextField(value = settings.translationSystemMemory, onValueChange = { v -> viewModel.update { it.copy(translationSystemMemory = v) } }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 6, label = { androidx.compose.material3.Text("System Memory · Translation") }, shape = RoundedCornerShape(16.dp), colors = fieldColors)
+                    OutlinedTextField(value = translationMemoryField, onValueChange = { v -> translationMemoryField = v; memoryFieldsDirty = true }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 6, label = { androidx.compose.material3.Text("System Memory · Translation") }, shape = RoundedCornerShape(16.dp), colors = fieldColors)
                     GroupLabel("Translation System Prompt")
-                    OutlinedTextField(value = settings.translationSystemPrompt, onValueChange = { v -> viewModel.update { it.copy(translationSystemPrompt = v) } }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 8, label = { androidx.compose.material3.Text("System Prompt · Translation") }, shape = RoundedCornerShape(16.dp), colors = fieldColors)
+                    OutlinedTextField(value = translationPromptField, onValueChange = { v -> translationPromptField = v; memoryFieldsDirty = true }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 8, label = { androidx.compose.material3.Text("System Prompt · Translation") }, shape = RoundedCornerShape(16.dp), colors = fieldColors)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { viewModel.update { it.copy(asrSystemMemory = settings.asrSystemMemory, asrSystemPrompt = settings.asrSystemPrompt, translationSystemMemory = settings.translationSystemMemory, translationSystemPrompt = settings.translationSystemPrompt) } }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColorsPrimary()) { Text("บันทึก Memory / Prompt") }
-                        TextButton(text = "ล้างทั้งหมด", onClick = { viewModel.update { it.copy(asrSystemMemory = "", asrSystemPrompt = "", translationSystemMemory = "", translationSystemPrompt = "") } })
+                        Button(onClick = { viewModel.update { it.copy(asrSystemMemory = asrMemoryField, asrSystemPrompt = asrPromptField, translationSystemMemory = translationMemoryField, translationSystemPrompt = translationPromptField) }; memoryFieldsDirty = false }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColorsPrimary()) { Text("บันทึก Memory / Prompt") }
+                        TextButton(text = "ล้างทั้งหมด", onClick = { asrMemoryField = ""; asrPromptField = ""; translationMemoryField = ""; translationPromptField = ""; memoryFieldsDirty = false; viewModel.update { it.copy(asrSystemMemory = "", asrSystemPrompt = "", translationSystemMemory = "", translationSystemPrompt = "") } })
                     }
-                    TextButton(text = "รีเซ็ต Prompt แปลเป็นค่าเริ่มต้น", onClick = { viewModel.update { it.copy(translationSystemPrompt = UserSettings.Defaults.DEFAULT_SYSTEM_PROMPT) } })
+                    TextButton(text = "รีเซ็ต Prompt แปลเป็นค่าเริ่มต้น", onClick = { translationPromptField = UserSettings.Defaults.DEFAULT_SYSTEM_PROMPT; memoryFieldsDirty = true })
                     Hint("System Memory และ Prompt จะถูกบันทึกใน DataStore และส่งไปยังขั้นตอนที่เลือกจริง ส่วน API Key จัดเก็บใน EncryptedSharedPreferences")
                 } else {
                     Hint("ปิดอยู่: แอปยังใช้ Pipeline เดิมตามตัวเลือก Gemini Live / Groq ด้านบน")
