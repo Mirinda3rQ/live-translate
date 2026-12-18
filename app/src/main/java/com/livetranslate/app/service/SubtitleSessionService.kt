@@ -750,8 +750,8 @@ class SubtitleSessionService : Service() {
     }
     /**
      * Hybrid mode: Groq Whisper transcribes each media chunk, then text translation
-     * follows the configured provider priority. GLM uses Gemini Flash as the first
-     * independent fallback and Groq Chat as the final fallback. The audio capture,
+     * follows the configured provider priority. Gemini Flash is the first
+     * independent fallback and Groq Chat is the final fallback. The audio capture,
      * MediaProjection token, and overlay are never restarted by translation failover.
      * Always called under [translationMutex], so [recentTranscripts] needs no extra locking.
      */
