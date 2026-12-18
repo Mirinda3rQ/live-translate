@@ -711,6 +711,8 @@ class SubtitleSessionService : Service() {
             "GROQ" -> groqTranslationClient.transcribePcm(
                 pcm16kMono = pcm, apiKey = app.apiKeyStore.getGroqApiKey(),
                 speechModel = app.apiKeyStore.getGroqSpeechModel(),
+                prompt = listOf(currentSettings.asrSystemMemory, currentSettings.asrSystemPrompt)
+                    .filter(String::isNotBlank).joinToString("\n\n"),
             )
             else -> throw IllegalStateException("ASR Provider ไม่รองรับ: " + asr)
         }.trim()
