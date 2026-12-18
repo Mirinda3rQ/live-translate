@@ -16,6 +16,7 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 
 class UserSettingsRepository(private val context: Context) {
     private object Keys {
+        val provider = stringPreferencesKey("translation_provider")
         val endpoint = stringPreferencesKey("endpoint")
         val modelId = stringPreferencesKey("model_id")
         val targetLanguage = stringPreferencesKey("target_language")
@@ -33,6 +34,18 @@ class UserSettingsRepository(private val context: Context) {
         val geminiFlashSourceLanguage = stringPreferencesKey("gemini_flash_source_language")
         val geminiFlashSystemInstructions = stringPreferencesKey("gemini_flash_system_instructions")
         val customPrompt = stringPreferencesKey("custom_prompt")
+        val independentAiPipelineEnabled = booleanPreferencesKey("independent_ai_pipeline_enabled")
+        val asrProvider = stringPreferencesKey("asr_provider")
+        val textTranslationProvider = stringPreferencesKey("text_translation_provider")
+        val customBaseUrl = stringPreferencesKey("custom_base_url")
+        val customAsrModel = stringPreferencesKey("custom_asr_model")
+        val customTranslationModel = stringPreferencesKey("custom_translation_model")
+        val customTranscriptionPath = stringPreferencesKey("custom_transcription_path")
+        val customChatPath = stringPreferencesKey("custom_chat_path")
+        val asrSystemMemory = stringPreferencesKey("asr_system_memory")
+        val asrSystemPrompt = stringPreferencesKey("asr_system_prompt")
+        val translationSystemMemory = stringPreferencesKey("translation_system_memory")
+        val translationSystemPrompt = stringPreferencesKey("translation_system_prompt")
     }
 
     val settings: Flow<UserSettings> = context.dataStore.data.map { prefs ->
@@ -42,6 +55,7 @@ class UserSettingsRepository(private val context: Context) {
     suspend fun update(transform: (UserSettings) -> UserSettings) {
         context.dataStore.edit { prefs ->
             val next = transform(prefs.toSettings())
+            prefs[Keys.provider] = next.translationProvider.name
             prefs[Keys.endpoint] = next.endpoint
             prefs[Keys.modelId] = next.modelId
             prefs[Keys.targetLanguage] = next.targetLanguageCode
@@ -58,7 +72,18 @@ class UserSettingsRepository(private val context: Context) {
             prefs[Keys.geminiFlashTestMode] = next.geminiFlashTestMode
             prefs[Keys.geminiFlashSourceLanguage] = next.geminiFlashSourceLanguage
             prefs[Keys.geminiFlashSystemInstructions] = next.geminiFlashSystemInstructions
-            prefs[Keys.customPrompt] = next.customPrompt
+            prefs[Keys.independentAiPipelineEnabled] = next.independentAiPipelineEnabled
+            prefs[Keys.asrProvider] = next.asrProvider
+            prefs[Keys.textTranslationProvider] = next.textTranslationProvider
+            prefs[Keys.customBaseUrl] = next.customBaseUrl
+            prefs[Keys.customAsrModel] = next.customAsrModel
+            prefs[Keys.customTranslationModel] = next.customTranslationModel
+            prefs[Keys.customTranscriptionPath] = next.customTranscriptionPath
+            prefs[Keys.customChatPath] = next.customChatPath
+            prefs[Keys.asrSystemMemory] = next.asrSystemMemory
+            prefs[Keys.asrSystemPrompt] = next.asrSystemPrompt
+            prefs[Keys.translationSystemMemory] = next.translationSystemMemory
+            prefs[Keys.translationSystemPrompt] = next.translationSystemPrompt
         }
     }
 
@@ -73,8 +98,11 @@ class UserSettingsRepository(private val context: Context) {
     }
 
     private fun Preferences.toSettings(): UserSettings = UserSettings(
+        translationProvider = TranslationProvider.fromStorage(this[Keys.provider]),
         endpoint = this[Keys.endpoint] ?: UserSettings.Defaults.ENDPOINT,
-        modelId = this[Keys.modelId] ?: UserSettings.Defaults.MODEL_ID,
+        modelId = (this[Keys.modelId] ?: UserSettings.Defaults.MODEL_ID).let { stored ->
+            if (stored == UserSettings.Defaults.LEGACY_MODEL_ID) UserSettings.Defaults.MODEL_ID else stored
+        },
         targetLanguageCode = SupportedLanguages.canonicalOrDefault(
             this[Keys.targetLanguage] ?: UserSettings.Defaults.TARGET_LANGUAGE,
         ),
@@ -98,6 +126,17 @@ class UserSettingsRepository(private val context: Context) {
         },
         geminiFlashSystemInstructions = this[Keys.geminiFlashSystemInstructions]
             ?: UserSettings.Defaults.GEMINI_FLASH_SYSTEM_INSTRUCTIONS,
-        customPrompt = this[Keys.customPrompt] ?: UserSettings.Defaults.CUSTOM_PROMPT,
+        independentAiPipelineEnabled = this[Keys.independentAiPipelineEnabled] ?: false,
+        asrProvider = this[Keys.asrProvider] ?: UserSettings.Defaults.ASR_PROVIDER,
+        textTranslationProvider = this[Keys.textTranslationProvider] ?: UserSettings.Defaults.TEXT_TRANSLATION_PROVIDER,
+        customBaseUrl = this[Keys.customBaseUrl] ?: UserSettings.Defaults.CUSTOM_BASE_URL,
+        customAsrModel = this[Keys.customAsrModel] ?: UserSettings.Defaults.CUSTOM_ASR_MODEL,
+        customTranslationModel = this[Keys.customTranslationModel] ?: UserSettings.Defaults.CUSTOM_TRANSLATION_MODEL,
+        customTranscriptionPath = this[Keys.customTranscriptionPath] ?: UserSettings.Defaults.CUSTOM_TRANSCRIPTION_PATH,
+        customChatPath = this[Keys.customChatPath] ?: UserSettings.Defaults.CUSTOM_CHAT_PATH,
+        asrSystemMemory = this[Keys.asrSystemMemory] ?: "",
+        asrSystemPrompt = this[Keys.asrSystemPrompt] ?: "",
+        translationSystemMemory = this[Keys.translationSystemMemory] ?: "",
+        translationSystemPrompt = this[Keys.translationSystemPrompt] ?: (this[Keys.customPrompt] ?: ""),
     )
 }
