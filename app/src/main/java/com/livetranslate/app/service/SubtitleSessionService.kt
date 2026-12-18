@@ -1264,7 +1264,7 @@ class SubtitleSessionService : Service() {
                     SessionBus.setStatus(
                         SessionBus.Status.Running,
                         when (currentSettings.translationProvider) {
-                            TranslationProvider.GROQ, TranslationProvider.GLM -> "Groq กำลังแปลเสียงเป็นภาษาไทย"
+                            TranslationProvider.GROQ -> "Groq กำลังแปลเสียงเป็นภาษาไทย"
                             TranslationProvider.GEMINI -> getString(R.string.gemini_flash_test_running)
                         },
                     )
