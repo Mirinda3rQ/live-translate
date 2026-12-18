@@ -993,3 +993,32 @@ private fun OptionRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier
+                .clip(shape)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Text(
+                text = title,
+                fontWeight = FontWeight.SemiBold,
+                color = if (selected) Booth.Accent else MiuixTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = description,
+                fontSize = 12.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+        if (selected) {
+            Text(
+                text = "✓",
+                fontWeight = FontWeight.Bold,
+                color = Booth.Accent,
+            )
+        }
+    }
+}
