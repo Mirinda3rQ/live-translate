@@ -442,7 +442,8 @@ class SubtitleOverlayController(
 
     private fun clampWidth(width: Int, screenW: Int): Int {
         val minW = min(MIN_WIDTH_PX, screenW)
-        val maxW = max(minW, screenW - EDGE_MARGIN_PX)
+        // Let the user expand almost edge-to-edge in both portrait and landscape.
+        val maxW = max(minW, screenW - FULLSCREEN_EDGE_MARGIN_PX)
         return safeCoerce(width, minW, maxW)
     }
 
@@ -452,9 +453,9 @@ class SubtitleOverlayController(
         return safeCoerce(height, minH, maxH)
     }
 
-    /** Tallest the box may get: most of the screen (was half the screen). */
+    /** Keep a small safety margin for system gesture/navigation areas. */
     private fun maxHeightPx(screenH: Int): Int =
-        min((screenH * MAX_HEIGHT_FRACTION).roundToInt(), screenH - EDGE_MARGIN_PX)
+        min((screenH * MAX_HEIGHT_FRACTION).roundToInt(), screenH - FULLSCREEN_EDGE_MARGIN_PX)
 
     /** Move the whole window by a delta without position clamping. */
     private fun dragWindowBy(dx: Int, dy: Int) {
@@ -1469,7 +1470,8 @@ class SubtitleOverlayController(
         private const val MIN_WIDTH_PX = 200
         private const val MIN_HEIGHT_PX = 80
         private const val EDGE_MARGIN_PX = 8
-        private const val MAX_HEIGHT_FRACTION = 0.85f
+        private const val FULLSCREEN_EDGE_MARGIN_PX = 8
+        private const val MAX_HEIGHT_FRACTION = 0.96f
         private const val PINCH_GAIN = 1.2f
         private const val TAP_TIMEOUT_MS = 400L
         private const val CONTROLS_AUTO_HIDE_MS = 5_000L
