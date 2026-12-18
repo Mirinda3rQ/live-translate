@@ -993,15 +993,16 @@ private fun OptionRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
+            .background(
+                if (selected) Booth.Accent.copy(alpha = 0.12f)
+                else MiuixTheme.colorScheme.secondaryContainer,
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(
-            modifier = Modifier
-                .clip(shape)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(
                 text = title,
                 fontWeight = FontWeight.SemiBold,
@@ -1014,11 +1015,7 @@ private fun OptionRow(
             )
         }
         if (selected) {
-            Text(
-                text = "✓",
-                fontWeight = FontWeight.Bold,
-                color = Booth.Accent,
-            )
+            Text(text = "✓", fontWeight = FontWeight.Bold, color = Booth.Accent)
         }
     }
 }
