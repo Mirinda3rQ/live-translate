@@ -77,6 +77,7 @@ fun SettingsScreen(
     val apiKeyFields by viewModel.apiKeyFields.collectAsStateWithLifecycle()
     val groqApiKey by viewModel.groqApiKey.collectAsStateWithLifecycle()
     val groqApiKeyFields by viewModel.groqApiKeyFields.collectAsStateWithLifecycle()
+    val customApiKey by viewModel.customApiKey.collectAsStateWithLifecycle()
     val groqChatModel by viewModel.groqChatModel.collectAsStateWithLifecycle()
     val groqSpeechModel by viewModel.groqSpeechModel.collectAsStateWithLifecycle()
     val testResult by viewModel.testResult.collectAsStateWithLifecycle()
@@ -490,98 +491,51 @@ fun SettingsScreen(
             }
         }
 
-        // ---------------------------------------------------------------- Advanced
-        CategoryHeader("Advanced", "Custom Prompt และตัวเลือกที่ไม่จำเป็นต้องปรับบ่อย")
-        SectionTitle("ขั้นสูง")
+        // ---------------------------------------------------------------- Independent AI pipeline
+        CategoryHeader("Independent AI Pipeline", "เลือกโมเดลถอดเสียงและโมเดลแปลแยกกัน พร้อมกำหนด System Memory / Prompt")
         SectionCard {
-            Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { advancedOpen = !advancedOpen }
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Custom Prompt และการตั้งค่าขั้นสูง",
-                            fontWeight = FontWeight.Medium,
-                        )
-                        Text(
-                            text = "คำสั่งแปลร่วมกันทุกโมเดล และตัวเลือกสำหรับผู้ใช้ขั้นสูง",
-                            fontSize = 12.sp,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SettingSwitchRow(
+                    title = "เปิดใช้ Independent Pipeline",
+                    summary = "แยก ASR และ Translation ออกจากกัน แทน Gemini Live แบบรวมขั้นตอน",
+                    checked = settings.independentAiPipelineEnabled,
+                    onCheckedChange = { enabled -> viewModel.update { it.copy(independentAiPipelineEnabled = enabled) } },
+                )
+                if (settings.independentAiPipelineEnabled) {
+                    GroupLabel("ASR · Speech to Text")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ChoiceTile("Groq Whisper", "ถอดเสียงด้วย Groq", settings.asrProvider.equals("GROQ", true), Modifier.weight(1f)) { viewModel.update { it.copy(asrProvider = "GROQ") } }
+                        ChoiceTile("Custom AI", "ใช้ API ของคุณ", settings.asrProvider.equals("CUSTOM", true), Modifier.weight(1f)) { viewModel.update { it.copy(asrProvider = "CUSTOM") } }
                     }
-                    Text(
-                        text = if (advancedOpen) "ซ่อน ▴" else "แสดง ▾",
-                        fontSize = 13.sp,
-                        color = Booth.Accent,
-                    )
-                }
-                if (advancedOpen) {
-                    Column(
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        if (!isGroq) {
-                            OutlinedTextField(
-                                value = endpointField,
-                                onValueChange = { v ->
-                                    endpointField = v
-                                    viewModel.update { it.copy(endpoint = v.text.trim()) }
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                label = { androidx.compose.material3.Text(stringResource(R.string.settings_endpoint)) },
-                                singleLine = true,
-                                shape = RoundedCornerShape(16.dp),
-                                colors = fieldColors,
-                            )
-                            OutlinedTextField(
-                                value = modelField,
-                                onValueChange = { v ->
-                                    modelField = v
-                                    viewModel.update { it.copy(modelId = v.text.trim()) }
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                label = { androidx.compose.material3.Text(stringResource(R.string.settings_model_id)) },
-                                singleLine = true,
-                                shape = RoundedCornerShape(16.dp),
-                                colors = fieldColors,
-                            )
-                        }
-                        Text("Custom prompt", fontWeight = FontWeight.SemiBold)
-                        OutlinedTextField(
-                            value = customPromptDraft,
-                            onValueChange = { customPromptDraft = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            minLines = 4,
-                            maxLines = 10,
-                            label = { androidx.compose.material3.Text("Custom prompt") },
-                            placeholder = { androidx.compose.material3.Text("ใส่คำสั่งการแปลที่ต้องการใช้ร่วมกันทุกโมเดล...") },
-                            shape = RoundedCornerShape(16.dp),
-                            colors = fieldColors,
-                        )
-                        Hint("หากเว้นว่าง แอปจะใช้ Prompt เริ่มต้นสำหรับแปลภาษาญี่ปุ่นเป็นไทย หากกรอกข้อความ จะส่งข้อความนี้เป็น System Prompt ให้ Gemini Flash, Groq และ Gemini Live")
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Button(
-                                onClick = { viewModel.update { it.copy(customPrompt = customPromptDraft.trim()) } },
-                                modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColorsPrimary(),
-                            ) { Text("บันทึก Prompt") }
-                            TextButton(
-                                text = "รีเซ็ตเป็นค่าเริ่มต้น",
-                                onClick = {
-                                    customPromptDraft = ""
-                                    viewModel.update { it.copy(customPrompt = "") }
-                                },
-                            )
-                        }
+                    GroupLabel("Translation · Text to Thai")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ChoiceTile("Groq", "Groq Chat", settings.textTranslationProvider.equals("GROQ", true), Modifier.weight(1f)) { viewModel.update { it.copy(textTranslationProvider = "GROQ") } }
+                        ChoiceTile("Custom AI", "OpenAI-compatible", settings.textTranslationProvider.equals("CUSTOM", true), Modifier.weight(1f)) { viewModel.update { it.copy(textTranslationProvider = "CUSTOM") } }
+                        ChoiceTile("Gemini", "Gemini Flash", settings.textTranslationProvider.equals("GEMINI", true), Modifier.weight(1f)) { viewModel.update { it.copy(textTranslationProvider = "GEMINI") } }
                     }
+                    GroupLabel("Custom AI · Connection")
+                    OutlinedTextField(value = settings.customBaseUrl, onValueChange = { v -> viewModel.update { it.copy(customBaseUrl = v) } }, modifier = Modifier.fillMaxWidth(), label = { androidx.compose.material3.Text("Base URL") }, singleLine = true, shape = RoundedCornerShape(16.dp), colors = fieldColors)
+                    OutlinedTextField(value = customApiKey, onValueChange = viewModel::updateCustomApiKey, modifier = Modifier.fillMaxWidth(), label = { androidx.compose.material3.Text("Custom AI API Key") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii), shape = RoundedCornerShape(16.dp), colors = fieldColors)
+                    OutlinedTextField(value = settings.customAsrModel, onValueChange = { v -> viewModel.update { it.copy(customAsrModel = v) } }, modifier = Modifier.fillMaxWidth(), label = { androidx.compose.material3.Text("ASR Model") }, singleLine = true, shape = RoundedCornerShape(16.dp), colors = fieldColors)
+                    OutlinedTextField(value = settings.customTranscriptionPath, onValueChange = { v -> viewModel.update { it.copy(customTranscriptionPath = v) } }, modifier = Modifier.fillMaxWidth(), label = { androidx.compose.material3.Text("ASR Endpoint Path") }, singleLine = true, shape = RoundedCornerShape(16.dp), colors = fieldColors)
+                    OutlinedTextField(value = settings.customTranslationModel, onValueChange = { v -> viewModel.update { it.copy(customTranslationModel = v) } }, modifier = Modifier.fillMaxWidth(), label = { androidx.compose.material3.Text("Translation Model") }, singleLine = true, shape = RoundedCornerShape(16.dp), colors = fieldColors)
+                    OutlinedTextField(value = settings.customChatPath, onValueChange = { v -> viewModel.update { it.copy(customChatPath = v) } }, modifier = Modifier.fillMaxWidth(), label = { androidx.compose.material3.Text("Chat Endpoint Path") }, singleLine = true, shape = RoundedCornerShape(16.dp), colors = fieldColors)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = viewModel::saveCustomApiKey, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColorsPrimary()) { Text("บันทึก Custom Key") }
+                        Button(onClick = { viewModel.saveCustomApiKey(); viewModel.testCustomAiConnection(settings.customBaseUrl, settings.customChatPath, settings.customTranslationModel) }, modifier = Modifier.weight(1f), enabled = !testing, colors = ButtonDefaults.buttonColorsPrimary()) { Text(if (testing) "กำลังทดสอบ..." else "ทดสอบ Translation API") }
+                    }
+                    if (!testResult.isNullOrBlank()) Hint(testResult.orEmpty())
+                    GroupLabel("ASR System Memory")
+                    OutlinedTextField(value = settings.asrSystemMemory, onValueChange = { v -> viewModel.update { it.copy(asrSystemMemory = v) } }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 6, label = { androidx.compose.material3.Text("System Memory · ASR") }, shape = RoundedCornerShape(16.dp), colors = fieldColors)
+                    GroupLabel("ASR System Prompt")
+                    OutlinedTextField(value = settings.asrSystemPrompt, onValueChange = { v -> viewModel.update { it.copy(asrSystemPrompt = v) } }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 8, label = { androidx.compose.material3.Text("System Prompt · ASR") }, shape = RoundedCornerShape(16.dp), colors = fieldColors)
+                    GroupLabel("Translation System Memory")
+                    OutlinedTextField(value = settings.translationSystemMemory, onValueChange = { v -> viewModel.update { it.copy(translationSystemMemory = v) } }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 6, label = { androidx.compose.material3.Text("System Memory · Translation") }, shape = RoundedCornerShape(16.dp), colors = fieldColors)
+                    GroupLabel("Translation System Prompt")
+                    OutlinedTextField(value = settings.translationSystemPrompt, onValueChange = { v -> viewModel.update { it.copy(translationSystemPrompt = v) } }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 8, label = { androidx.compose.material3.Text("System Prompt · Translation") }, shape = RoundedCornerShape(16.dp), colors = fieldColors)
+                    Hint("System Memory และ Prompt จะถูกบันทึกใน DataStore และส่งไปยังขั้นตอนที่เลือกจริง ส่วน API Key จัดเก็บใน EncryptedSharedPreferences")
+                } else {
+                    Hint("ปิดอยู่: แอปยังใช้ Pipeline เดิมตามตัวเลือก Gemini Live / Groq ด้านบน")
                 }
             }
         }
