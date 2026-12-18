@@ -227,7 +227,7 @@ class SubtitleSessionService : Service() {
         val needsGeminiTextKey = currentSettings.translationProvider == TranslationProvider.GROQ &&
             selectedGroqChatModel == GroqTranslationClient.HYBRID_GEMINI_MODEL
         val hasProviderKey = when (currentSettings.translationProvider) {
-            TranslationProvider.GROQ, TranslationProvider.GLM -> app.apiKeyStore.getGroqApiKey().isNotBlank() &&
+            TranslationProvider.GROQ -> app.apiKeyStore.getGroqApiKey().isNotBlank() &&
                 (!needsGeminiTextKey || app.apiKeyStore.hasApiKey())
             TranslationProvider.GEMINI -> app.apiKeyStore.hasApiKey()
         }
