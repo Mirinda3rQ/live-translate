@@ -53,6 +53,7 @@ import com.livetranslate.app.BuildConfig
 import com.livetranslate.app.R
 import com.livetranslate.app.data.ApiKeyStore
 import com.livetranslate.app.data.TranslationProvider
+import com.livetranslate.app.data.UserSettings
 import com.livetranslate.app.ui.components.PageTitle
 import com.livetranslate.app.ui.components.SectionCard
 import com.livetranslate.app.ui.components.SettingSwitchRow
