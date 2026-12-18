@@ -228,7 +228,7 @@ class SubtitleSessionService : Service() {
         val asrProvider = currentSettings.asrProvider.uppercase()
         val textProvider = currentSettings.textTranslationProvider.uppercase()
         val independentKeysReady = !independent || (
-            (when (asrProvider) { "CUSTOM" -> app.apiKeyStore.hasCustomApiKey(); "GROQ" -> app.apiKeyStore.hasGroqApiKey(); else -> false }) &&
+            (when (asrProvider) { "CUSTOM" -> app.apiKeyStore.hasCustomApiKey(); "GROQ" -> app.apiKeyStore.hasGroqApiKey(); "GEMINI" -> app.apiKeyStore.hasApiKey(); else -> false }) &&
             (when (textProvider) { "CUSTOM" -> app.apiKeyStore.hasCustomApiKey(); "GROQ" -> app.apiKeyStore.hasGroqApiKey(); "GEMINI" -> app.apiKeyStore.hasApiKey(); else -> false })
         )
         val hasProviderKey = independentKeysReady && if (independent) true else when (currentSettings.translationProvider) {
@@ -713,6 +713,15 @@ class SubtitleSessionService : Service() {
                 speechModel = app.apiKeyStore.getGroqSpeechModel(),
                 prompt = listOf(currentSettings.asrSystemMemory, currentSettings.asrSystemPrompt)
                     .filter(String::isNotBlank).joinToString("\n\n"),
+            )
+            "GEMINI" -> flashTranslationClient.transcribeAudio(
+                pcm16kMono = pcm,
+                apiKey = app.apiKeyStore.getApiKey(),
+                systemInstructions = listOf(
+                    "Transcribe the spoken audio verbatim in its original language. Do not translate, summarize, censor, or add commentary. Return only the recognized speech.",
+                    currentSettings.asrSystemMemory,
+                    currentSettings.asrSystemPrompt,
+                ).filter(String::isNotBlank).joinToString("\n\n"),
             )
             else -> throw IllegalStateException("ASR Provider ไม่รองรับ: " + asr)
         }.trim()
