@@ -24,6 +24,17 @@ data class UserSettings(
     val geminiFlashSourceLanguage: String = Defaults.GEMINI_FLASH_SOURCE_LANGUAGE,
     val geminiFlashSystemInstructions: String = Defaults.GEMINI_FLASH_SYSTEM_INSTRUCTIONS,
     val customPrompt: String = Defaults.CUSTOM_PROMPT,
+    val asrProvider: String = Defaults.ASR_PROVIDER,
+    val textTranslationProvider: String = Defaults.TEXT_TRANSLATION_PROVIDER,
+    val customBaseUrl: String = Defaults.CUSTOM_BASE_URL,
+    val customAsrModel: String = Defaults.CUSTOM_ASR_MODEL,
+    val customTranslationModel: String = Defaults.CUSTOM_TRANSLATION_MODEL,
+    val customTranscriptionPath: String = Defaults.CUSTOM_TRANSCRIPTION_PATH,
+    val customChatPath: String = Defaults.CUSTOM_CHAT_PATH,
+    val asrSystemMemory: String = "",
+    val asrSystemPrompt: String = "",
+    val translationSystemMemory: String = "",
+    val translationSystemPrompt: String = "",
 ) {
     /** The single prompt shared by Gemini Live, Gemini Flash, and Groq. */
     val effectiveCustomPrompt: String
@@ -51,6 +62,13 @@ data class UserSettings(
         const val OVERLAY_WIDTH_DP = 360
         const val OVERLAY_HEIGHT_DP = 120
         const val CUSTOM_PROMPT = ""
+        const val ASR_PROVIDER = "GROQ"
+        const val TEXT_TRANSLATION_PROVIDER = "GROQ"
+        const val CUSTOM_BASE_URL = "https://api.openai.com/v1"
+        const val CUSTOM_ASR_MODEL = "whisper-1"
+        const val CUSTOM_TRANSLATION_MODEL = "gpt-4o-mini"
+        const val CUSTOM_TRANSCRIPTION_PATH = "/audio/transcriptions"
+        const val CUSTOM_CHAT_PATH = "/chat/completions"
         val AUDIO_SOURCE: AudioSourceMode = AudioSourceMode.MEDIA
     }
 }
