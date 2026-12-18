@@ -100,7 +100,9 @@ class UserSettingsRepository(private val context: Context) {
     private fun Preferences.toSettings(): UserSettings = UserSettings(
         translationProvider = TranslationProvider.fromStorage(this[Keys.provider]),
         endpoint = this[Keys.endpoint] ?: UserSettings.Defaults.ENDPOINT,
-        modelId = this[Keys.modelId] ?: UserSettings.Defaults.MODEL_ID,
+        modelId = (this[Keys.modelId] ?: UserSettings.Defaults.MODEL_ID).let { stored ->
+            if (stored == UserSettings.Defaults.LEGACY_MODEL_ID) UserSettings.Defaults.MODEL_ID else stored
+        },
         targetLanguageCode = SupportedLanguages.canonicalOrDefault(
             this[Keys.targetLanguage] ?: UserSettings.Defaults.TARGET_LANGUAGE,
         ),
