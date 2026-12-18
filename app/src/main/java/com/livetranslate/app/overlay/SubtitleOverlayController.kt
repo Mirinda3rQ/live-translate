@@ -532,9 +532,8 @@ class SubtitleOverlayController(
         }
         container = column
 
-        // Control strip: a drag zone on the left and round, easy-to-hit buttons on the
-        // right (adjust / app settings / hide captions / restart / close). The whole
-        // strip reveals on tap and auto-hides when idle.
+        // Top control strip: close + restart stay at the upper-left for quick access.
+        // The remaining drag zone keeps the window movable without covering the buttons.
         val rowHeight = (48 * density).roundToInt()
         grabberRowHeightPx = rowHeight
         val grabberRow = FrameLayout(context).apply {
@@ -552,20 +551,6 @@ class SubtitleOverlayController(
                 FrameLayout.LayoutParams.MATCH_PARENT,
             )
         }
-        // Drag zone (not clickable, so touches fall through to the row's move listener).
-        val dragZone = FrameLayout(context).apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
-        }
-        dragZone.addView(View(context).apply {
-            val w = (30 * density).roundToInt()
-            val h = (4 * density).roundToInt()
-            layoutParams = FrameLayout.LayoutParams(w, h, Gravity.CENTER)
-            background = GradientDrawable().apply {
-                cornerRadius = 2 * density
-                setColor(Color.argb(130, 255, 255, 255))
-            }
-        })
-        strip.addView(dragZone)
 
         fun roundButton(
             label: String,
@@ -602,7 +587,38 @@ class SubtitleOverlayController(
             }
         }
 
-        val tune = roundButton("Aa", 12f, "ตั้งค่าด่วน: ขนาดตัวอักษร พื้นหลัง ต้นฉบับ และเสียงแปล") {
+        // Both controls use the same 40dp touch target and matching icon size.
+        val close = roundButton(
+            "×", 18f, context.getString(R.string.overlay_close),
+            tint = Color.argb(150, 220, 60, 60),
+        ) { onCloseRequested() }
+        closeButton = close
+        strip.addView(close)
+
+        val restart = roundButton(
+            "↻", 18f,
+            "เริ่มการแปลใหม่ทันที โดยคงหน้าต่างและสิทธิ์จับเสียงเดิม",
+            tint = Color.argb(170, 42, 112, 230),
+        ) { onRestartRequested() }
+        strip.addView(restart)
+
+        // Drag zone fills the space between left-side controls and quick settings.
+        val dragZone = FrameLayout(context).apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+        }
+        dragZone.addView(View(context).apply {
+            val w = (30 * density).roundToInt()
+            val h = (4 * density).roundToInt()
+            layoutParams = FrameLayout.LayoutParams(w, h, Gravity.CENTER)
+            background = GradientDrawable().apply {
+                cornerRadius = 2 * density
+                setColor(Color.argb(130, 255, 255, 255))
+            }
+        })
+        strip.addView(dragZone)
+
+        // Quick controls remain inside the floating window: font size and background opacity.
+        val tune = roundButton("Aa", 12f, "ตั้งค่าด่วน: ขนาดตัวอักษรและพื้นหลัง") {
             toggleSettingsPanel(density)
         }
         tuneButton = tune
@@ -611,23 +627,6 @@ class SubtitleOverlayController(
         val gear = roundButton("⚙", 16f, "เปิดการตั้งค่าแอป") { onSettingsRequested() }
         settingsButton = gear
         strip.addView(gear)
-
-        // One tap immediately restarts translation in-place. No popup/menu is shown;
-        // the existing overlay window and MediaProjection grant remain active.
-        val restart = roundButton(
-            "↻",
-            18f,
-            "เริ่มการแปลใหม่ทันที โดยคงหน้าต่างและสิทธิ์จับเสียงเดิม",
-            tint = Color.argb(170, 42, 112, 230),
-        ) {
-            onRestartRequested()
-        }
-        strip.addView(restart)
-
-        val close = roundButton("✕", 13f, context.getString(R.string.overlay_close),
-            tint = Color.argb(150, 220, 60, 60)) { onCloseRequested() }
-        closeButton = close
-        strip.addView(close)
 
         grabberRow.addView(strip)
 
@@ -874,7 +873,7 @@ class SubtitleOverlayController(
         }
 
         backgroundSlider = addCompactSlider(
-            label = "ความทึบพื้นหลัง",
+            label = "พื้นหลัง · ความทึบ",
             initialProgress = (settings.backgroundAlpha * 100).toInt().coerceIn(0, 95),
             maxProgress = 95,
             valueText = { "${it}%" },
