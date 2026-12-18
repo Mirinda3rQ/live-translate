@@ -426,7 +426,11 @@ class SubtitleSessionService : Service() {
             currentCoroutineContext().ensureActive()
             // Select credentials for the chosen provider.
             val key = if (currentSettings.independentAiPipelineEnabled) {
-                if (currentSettings.asrProvider.equals("CUSTOM", true)) app.apiKeyStore.getCustomApiKey() else app.apiKeyStore.getGroqApiKey()
+                when (currentSettings.asrProvider.uppercase()) {
+                    "CUSTOM" -> app.apiKeyStore.getCustomApiKey()
+                    "GEMINI" -> app.apiKeyStore.getApiKey()
+                    else -> app.apiKeyStore.getGroqApiKey()
+                }
             } else if (currentSettings.translationProvider != TranslationProvider.GEMINI) {
                 app.apiKeyStore.getGroqApiKey()
             } else app.apiKeyStore.nextRotatedKey()
